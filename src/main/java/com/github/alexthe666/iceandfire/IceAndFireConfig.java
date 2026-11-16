@@ -2,10 +2,13 @@ package com.github.alexthe666.iceandfire;
 
 import com.github.alexthe666.iceandfire.world.BiomeSpawnFilter;
 import net.minecraftforge.common.config.Configuration;
+import net.minecraftforge.common.config.Property;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class IceAndFireConfig {
     public boolean enableDreadlands = true;
@@ -228,259 +231,478 @@ public class IceAndFireConfig {
     public boolean fireDragonUseSmokeAttack = true;
     public String villagerTradingItem = "iceandfire:sapphire_gem"; // TODO make trading item configurable
 
+    /** The single flat category every option used to live in. Its values are moved to the new categories on load. */
+    private static final String LEGACY_CATEGORY = "all";
+    private static final String LANG_PREFIX = "config.iceandfire.category.";
+
+    public static final String GENERAL = "general";
+    public static final String CLIENT = "client";
+    public static final String COMPATIBILITY = "compatibility";
+    public static final String DRAGONS = "dragons";
+    public static final String DRAGON_COMBAT = DRAGONS + ".combat";
+    public static final String DRAGON_HUNGER = DRAGONS + ".hunger";
+    public static final String DRAGON_GRIEFING = DRAGONS + ".griefing";
+    public static final String DRAGON_PATHFINDING = DRAGONS + ".pathfinding";
+    public static final String MOBS = "mobs";
+    public static final String AMPHITHERE = MOBS + ".amphithere";
+    public static final String COCKATRICE = MOBS + ".cockatrice";
+    public static final String CYCLOPS = MOBS + ".cyclops";
+    public static final String DEATH_WORM = MOBS + ".death_worm";
+    public static final String DREAD = MOBS + ".dread";
+    public static final String GHOST = MOBS + ".ghost";
+    public static final String GORGON = MOBS + ".gorgon";
+    public static final String HIPPOCAMPUS = MOBS + ".hippocampus";
+    public static final String HIPPOGRYPH = MOBS + ".hippogryph";
+    public static final String HYDRA = MOBS + ".hydra";
+    public static final String MYRMEX = MOBS + ".myrmex";
+    public static final String PIXIE = MOBS + ".pixie";
+    public static final String SEA_SERPENT = MOBS + ".sea_serpent";
+    public static final String SIREN = MOBS + ".siren";
+    public static final String STYMPHALIAN_BIRD = MOBS + ".stymphalian_bird";
+    public static final String TROLL = MOBS + ".troll";
+    public static final String ITEMS = "items";
+    public static final String WEAPONS = ITEMS + ".weapons";
+    public static final String ARROWS = ITEMS + ".arrows";
+    public static final String HYDRA_HEART = ITEMS + ".hydra_heart";
+    public static final String WORLD_GENERATION = "world_generation";
+    public static final String ORES = WORLD_GENERATION + ".ores";
+    public static final String BIOMES = WORLD_GENERATION + ".biomes";
+    public static final String DRAGON_STRUCTURES = WORLD_GENERATION + ".dragon_structures";
+    public static final String STRUCTURES = WORLD_GENERATION + ".structures";
+    public static final String BIOME_FILTERS = "biome_filters";
+    public static final String STRUCTURE_BIOME_FILTERS = BIOME_FILTERS + ".structures";
+    public static final String MOB_BIOME_FILTERS = BIOME_FILTERS + ".mobs";
+    public static final String DREADLANDS = "dreadlands";
+
+    /** The top level categories, in the order the config screen lists them. */
+    public static final String[] TOP_LEVEL_CATEGORIES = {GENERAL, CLIENT, DRAGONS, MOBS, ITEMS, WORLD_GENERATION, BIOME_FILTERS, DREADLANDS, COMPATIBILITY};
+
+    private Configuration config;
+    private final Map<String, List<String>> propertyOrder = new LinkedHashMap<>();
+
     public void init(Configuration config) {
+        this.config = config;
+        this.propertyOrder.clear();
+        initCategories();
+
+        // General
+        this.logStartupVerse = bool(GENERAL, "Log Startup Verse", false, "Whether to print the startup verse and season 8 comment to the console.");
+        this.logCascadingWorldGen = bool(GENERAL, "Log Cascading World Gen", false, "Whether to log cascading world gen lag. We hope to fix all cascading lag in the future, but the server console spam is over the top.");
+        this.enableStructureLocator = bool(GENERAL, "Enable Structure Locator", false, "Registers the Creative-only structure teleporter items and records structure locations as they generate. Requires a restart. When false, no items are registered and nothing is tracked.");
+        requiresRestart(GENERAL, "Enable Structure Locator");
+
+        // Client
+        this.customMainMenu = bool(CLIENT, "Custom main menu", true, "Whether to display the dragon on the main menu or not");
+        this.useVanillaFont = bool(CLIENT, "Use Vanilla Font", false, "Whether to use the vanilla font in the bestiary or not");
+        this.dragonAuto3rdPerson = bool(CLIENT, "Auto 3rd person when riding dragon", true, "True if riding dragons should make the player take a 3rd person view automatically.");
+        this.sirenShader = bool(CLIENT, "Use Siren Shader", true, "True to make the screen pink when sirens attract players");
+        this.leafBurnEffects = bool(CLIENT, "Leaf Destruction Effects", true, "Show leaves burning away (fire breath) or freezing and shattering (ice breath) when dragon breath destroys them, including whole Dynamic Trees trees, instead of the leaves vanishing instantly. Client-side particles only.");
+        this.safeStoneIceRender = bool(CLIENT, "Safe Stone And Ice Rendering", false, "Enable if petrified mobs or frozen (ice cube) mobs turn invisible, freeze in place or lose their textures on your graphics card. Mobs are drawn with a plain grey/blue tint instead of the stone and ice overlay textures. This is also enabled automatically for the session if a render error occurs.");
+
+        // Dragons
+        this.disableDragonTaming = bool(DRAGONS, "Disable Dragon Taming", false, "Disables dragon taming, including creative dragon meal. Eggs still hatch into wild dragons. Existing tamed dragons permanently lose ownership when loaded. Restart required.");
+        requiresRestart(DRAGONS, "Disable Dragon Taming");
+        this.dragonEggTime = integer(DRAGONS, "Dragon Egg Hatch Time", 7200, 1, Integer.MAX_VALUE, "How long it takes(in ticks) for a dragon egg to hatch");
+        this.canDragonsDespawn = bool(DRAGONS, "Dragons Despawn", true, "True if dragons can despawn. Note that if this is false there may be SERIOUS lag issues.");
+        this.doDragonsSleep = bool(DRAGONS, "Tamed Dragons Sleep", true, "True if tamed dragons go to sleep at night.");
+        this.maxDragonFlight = integer(DRAGONS, "Max Dragon Flight Height", 128, 100, Integer.MAX_VALUE, "How high dragons can fly, in Y height.");
+        this.dragonFlightChance = decimal(DRAGONS, "Dragon Flight Chance Per Tick", 0.000666F, 0F, 1F, "Every tick a RNG decides whether this dragon should start flying or not, based on this chance");
+        this.dragonWanderFromHomeDistance = integer(DRAGONS, "Dragon Wander From Home Distance", 40, 1, 10000, "How many blocks away can dragons wander from their defined \"home\" position.");
+        this.dragonGoldSearchLength = integer(DRAGONS, "Dragon Gold Search Length", 30, 0, 10000, "How far away dragons will detect gold blocks being destroyed or chests being opened");
+        this.dragonFlapNoiseDistance = integer(DRAGONS, "Dragon Flap Noise Distance", 4, 0, 10000, "Dragon Flap Noise Distance - Larger number, further away you can hear it");
+        this.dragonFluteDistance = integer(DRAGONS, "Dragon Flute Distance", 4, 0, 10000, "Dragon Flute Distance - how many chunks away is the dragon flute effective?");
+        this.villagersFearDragons = bool(DRAGONS, "Villagers Fear Dragons", true, "True if villagers should run away and hide from dragons and other hostile Ice and Fire mobs.");
+        this.animalsFearDragons = bool(DRAGONS, "Animals Fear Dragons", true, "True if animals should run away and hide from dragons and other hostile Ice and Fire mobs.");
+        this.dragonDropSkull = bool(DRAGONS, "Dragons Drop Skull", true, "True if dragons can drop their skull on death.");
+        this.dragonDropHeart = bool(DRAGONS, "Dragons Drop Heart", true, "True if dragons can drop their heart on death.");
+        this.dragonDropBlood = bool(DRAGONS, "Dragons Drop Blood", true, "True if dragons can drop their blood on death.");
+
+        // Dragons - Combat
+        this.dragonHealth = integer(DRAGON_COMBAT, "Dragon Health", 500, 1, 100000, "Max dragon health. Health is scaled to this");
+        this.dragonAttackDamage = integer(DRAGON_COMBAT, "Dragon Attack Damage", 17, 1, 10000, "Max dragon attack damage. Attack Damage is scaled to this");
+        this.dragonAttackDamageFire = decimal(DRAGON_COMBAT, "Dragon Attack Damage(Fire breath)", 2.0F, 0, 10000, "Damage dealt from a successful fire breath attack. Attack Damage is scaled to by age, so a stage 5 dragon will deal 5x as much as this number");
+        this.dragonAttackDamageIce = decimal(DRAGON_COMBAT, "Dragon Attack Damage(Ice breath)", 2.5F, 0, 10000, "Damage dealt from a successful ice breath attack. Attack Damage is scaled to by age, so a stage 5 dragon will deal 5x as much as this number");
+        this.dragonAttackDamageLightning = decimal(DRAGON_COMBAT, "Dragon Attack Damage(Lightning breath)", 3.5F, 0, 10000, "Damage dealt from a successful lightning breath attack. Attack Damage is scaled to by age, so a stage 5 dragon will deal 5x as much as this number");
+        this.fireDragonUseSmokeAttack = bool(DRAGON_COMBAT, "Fire Dragon Ash Attack", true, "Should Fire Dragon use Smoke attack when target immune fire.");
+        this.dragonAttackDamageSmokeDecrease = decimal(DRAGON_COMBAT, "Dragon Attack Damage(Smoke breath)", 2.0F, 1, 10000, "Damage decrease percentage when fire dragon use smoke attack.");
+        this.lightningDragonHealAmount = integer(DRAGON_COMBAT, "Lightning Dragon Healing Amount", 15, 0, 100000, "The amount of health lightning dragons heal when they get hit by a lightning bolt.");
+        this.explosiveDragonBreath = bool(DRAGON_COMBAT, "Explosive Dragon Breath", false, "True if dragons fire/ice/lightning charges create secondary explosions that launch blocks everywhere. Turn this to true if you like unfair explosions. Or lag.");
+        this.dragonTargetSearchLength = integer(DRAGON_COMBAT, "Dragon Target Search Length", 128, 1, 10000, "How many blocks away can dragons spot potential prey. Note that increasing this could cause lag.");
+        this.dragonFireImmuneEntities = strings(DRAGON_COMBAT, "Entities immune to dragon fire", new String[0], "Entities listed here will not be affected by dragon fire burning");
+        this.dragonIceImmuneEntities = strings(DRAGON_COMBAT, "Entities immune to dragon ice", new String[0], "Entities listed here will not be affected by dragon ice freezing");
+        this.dragonLightningImmuneEntities = strings(DRAGON_COMBAT, "Entities immune to dragon lightning", new String[0], "Entities listed here will not be affected by dragon lightning electrocuting");
+
+        // Dragons - Hunger
+        this.dragonMaxHunger = integer(DRAGON_HUNGER, "Dragon Max Hunger", 100, 1, 1000000, "Maximum dragon hunger.");
+        this.dragonStartingHunger = integer(DRAGON_HUNGER, "Dragon Starting Hunger", 100, 0, 1000000, "Starting hunger for newly spawned and hatched dragons, capped at Dragon Max Hunger. Does not change saved dragons.");
+        this.dragonHuntHungerThreshold = integer(DRAGON_HUNGER, "Dragon Hunt Hunger Threshold", 90, 0, 100, "Dragons hunt wildlife when hunger is below this percentage of Dragon Max Hunger. 0 disables hunger-driven hunting. Does not prevent wild dragons attacking players or retaliation.");
+        this.dragonHungerTickRate = integer(DRAGON_HUNGER, "Dragon Hunger Tick Rate", 3000, 1, Integer.MAX_VALUE, "Awake ticks between losing one hunger point, including dragons with aging disabled. 20 ticks = 1 second.");
+
+        // Dragons - Griefing
+        this.dragonGriefing = integer(DRAGON_GRIEFING, "Dragon Griefing", 0, 0, 2, "Dragon griefing - 2 is no griefing, 1 is breaking weak blocks, 0 is default");
+        this.tamedDragonGriefing = bool(DRAGON_GRIEFING, "Tamed Dragon Griefing", true, "True if tamed dragons can follow the griefing rules.");
+        this.dragonDigWhenStuck = bool(DRAGON_GRIEFING, "Dragons Dig When Stuck", true, "True if dragons can break blocks if they get stuck. Turn this off if your dragons randomly explode.");
+        this.dragonBreakBlockCooldown = integer(DRAGON_GRIEFING, "Dragon Block Break Cooldown", 5, 0, 10000, "Every interval of this number in ticks, dragon allowed to break blocks.");
+        this.dragonBlockBreakingDropChance = decimal(DRAGON_GRIEFING, "Dragon Block Breaking Drop Chance", 0.1F, 0.0F, 1.0F, "The percentage chance for a block to drop as an item when a dragon breaks it.");
+        this.blacklistedBreakBlocks = strings(DRAGON_GRIEFING, "Blacklisted Blocks from Dragon", new String[0], "Blacklist for blocks that dragons are not to break or burn. Ex. \"minecraft:sponge\" or \"rats:rat_crafting_table\"");
+        this.blacklistBreakBlocksIsWhiteList = bool(DRAGON_GRIEFING, "Blacklisted Blocks from Dragon is a Whitelist", false, "If true, then the blacklist will act as a whitelist.");
+        this.noDropBreakBlocks = strings(DRAGON_GRIEFING, "No-Drop Blocks from Dragon Block Breaking", new String[]{"minecraft:stone", "minecraft:dirt", "minecraft:grass"}, "Blocks that will not drop as items when broken by a dragon. Ex. \"minecraft:chest\" or \"rats:rat_crafting_table\"");
+        this.dragonBreathImmuneBlocks = strings(DRAGON_GRIEFING, "Dragon Breath Immune Blocks", new String[0], "Blocks that dragon breath and charges will not transform (charred/frozen/crackled) or destroy. Ex. \"minecraft:sponge\" or \"rats:rat_crafting_table\"");
+
+        // Dragons - Pathfinding
+        this.completeDragonPathfinding = bool(DRAGON_PATHFINDING, "Intelligent Dragon Pathfinding", false, "A more intelligent dragon pathfinding system, but is also laggier. Turn this on if you think dragons are too stupid.");
+        this.experimentalPathFinder = bool(DRAGON_PATHFINDING, "Experimental Dragon path Finder", false, "Turning this to true simplifies the dragon's pathfinding process, making them dumber when finding a path, but better for servers with many loaded dragons.");
+        this.dragonMovedWronglyFix = bool(DRAGON_PATHFINDING, "Dragon Moved Wrongly Error Fix", false, "Enable this if your server is being bombarded with moved wrongly or moved too fast console messages. REQUIRES RESTART!");
+        requiresRestart(DRAGON_PATHFINDING, "Dragon Moved Wrongly Error Fix");
+
+        // Mobs
+        this.stoneImmuneEntities = strings(MOBS, "Entities immune to being turned to stone", new String[]{"iceandfire:dread_queen", "minecraft:wither"}, "Entities listed here will never be turned to stone");
+        this.chainImmuneEntities = strings(MOBS, "Entities immune to being tied to a chain", new String[0], "Entities listed here can't be tied to chains");
+
+        // Mobs - Amphithere
+        this.spawnAmphitheres = bool(AMPHITHERE, "Spawn Amphitheres", true, "True if amphitheres are allowed to spawn");
+        this.amphithereSpawnRate = integer(AMPHITHERE, "Amphithere Spawn Weight", 5, 1, 10000, "Amphithere spawn weight. Lower = lower chance to spawn");
+        this.amphithereMaxHealth = decimal(AMPHITHERE, "Amphithere Max Health", 50, 1, 10000, "Maximum amphithere health");
+        this.amphithereAttackStrength = decimal(AMPHITHERE, "Amphithere Attack Strength", 7, 1, 10000, "Amphithere attack strength");
+        this.amphithereFlightSpeed = decimal(AMPHITHERE, "Amphithere Flight Speed", 1.75F, 0.0F, 3.0F, "How fast amphitheres fly.");
+        this.amphithereVillagerSearchLength = integer(AMPHITHERE, "Amphithere Villager Search Length", 64, 1, 10000, "How many blocks away can ampitheres detect villagers being hurt. Note that increasing this could cause lag.");
+        this.disableAmphithereTaming = bool(AMPHITHERE, "Disable Amphithere Taming", false, "Prevents taming wild amphitheres. Existing pets keep their owners.");
+        this.amphithereTameTime = integer(AMPHITHERE, "Amphithere Tame Time", 400, 1, 10000, "How many ticks it takes while riding an untamed amphithere to tame it.");
+
+        // Mobs - Cockatrice
+        this.spawnCockatrices = bool(COCKATRICE, "Spawn Cockatrices", true, "True if cockatrices are allowed to spawn");
+        this.cockatriceSpawnRate = integer(COCKATRICE, "Cockatrice Spawn Weight", 4, 1, 10000, "Cockatrice spawn weight. Lower = lower chance to spawn");
+        this.cockatriceSpawnCheckChance = integer(COCKATRICE, "Cockatrice Spawn Check Chance", 0, 0, 10000, "A double check to see if the game can spawn cockatrices. Higher number = lower chance to spawn.");
+        this.cockatriceMaxHealth = decimal(COCKATRICE, "Cockatrice Health", 40, 1, 10000, "Maximum cockatrice health");
+        this.cockatriceChickenSearchLength = integer(COCKATRICE, "Cockatrice chicken Search Length", 32, 1, 10000, "How many blocks away can cockatrices detect chickens. Note that increasing this could cause lag.");
+        // This used to share its key with the chicken search length, so it starts from that value.
+        migrate(config, "Cockatrice chicken Search Length", COCKATRICE, "Cockatrice Egg Chance");
+        this.cockatriceEggChance = integer(COCKATRICE, "Cockatrice Egg Chance", 30, 1, Integer.MAX_VALUE, "1 out of this number chance per 6000 ticks for a chicken to lay a cockatrice egg.");
+        this.chickensLayRottenEggs = bool(COCKATRICE, "Chickens Lay Rotten Eggs", true, "True if chickens lay rotten eggs.");
+        this.disableCockatriceTaming = bool(COCKATRICE, "Disable Cockatrice Taming", false, "Prevents taming wild cockatrices. Eggs still hatch into wild cockatrices. Existing pets keep their owners. Restart required.");
+        requiresRestart(COCKATRICE, "Disable Cockatrice Taming");
+
+        // Mobs - Cyclops
+        this.generateWanderingCyclops = bool(CYCLOPS, "Spawn Wandering Cyclopes", true, "True if wandering cyclopes are allowed to spawn");
+        this.spawnWanderingCyclopsChance = integer(CYCLOPS, "Spawn Wandering Cyclops Chance", 900, 1, 10000, "1 out of this number chance per chunk for generation");
+        this.cyclopsMaxHealth = decimal(CYCLOPS, "Cyclops Max Health", 150, 1, 10000, "Maximum cyclops health");
+        this.cyclopsAttackStrength = decimal(CYCLOPS, "Cyclops Attack Strength", 15, 1, 10000, "Cyclops attack strength");
+        this.cyclopsBiteStrength = decimal(CYCLOPS, "Cyclops Bite Strength", 40, 1, 10000, "Amount of damage done with cyclops bite attack.");
+        this.cyclopesSheepSearchLength = integer(CYCLOPS, "Cyclopes Sheep Search Length", 17, 1, 10000, "How many blocks away can cyclopes detect sheep. Note that increasing this could cause lag.");
+        this.cyclopsGriefing = bool(CYCLOPS, "Cyclops Griefing", true, "Whether or not cyclops can break logs or leaves in their way");
+
+        // Mobs - Death Worm
+        this.spawnDeathWorm = bool(DEATH_WORM, "Spawn Death Worms", true, "True if deathworms are allowed to spawn");
+        this.deathWormSpawnRate = integer(DEATH_WORM, "Death Worm Spawn Weight", 2, 1, 10000, "Deathworm spawn weight. Lower = lower chance to spawn");
+        this.deathWormSpawnCheckChance = integer(DEATH_WORM, "Death Worm Spawn Check Chance", 3, 0, 10000, "A double check to see if the game can spawn death worms. Higher number = lower chance to spawn.");
+        this.deathWormMaxHealth = decimal(DEATH_WORM, "Death Worm Base Health", 10, 1, 10000, "Default deathworm health, this is scaled to the worm's particular size");
+        this.deathWormAttackStrength = decimal(DEATH_WORM, "Death Worm Base Attack Strength", 3, 1, 10000, "Default deathworm attack strength, this is scaled to the worm's particular size");
+        this.deathWormTargetSearchLength = integer(DEATH_WORM, "Death Worm Target Search Length", 64, 1, 10000, "How many blocks away can death worms spot potential prey. Note that increasing this could cause lag");
+        this.deathWormAttackMonsters = bool(DEATH_WORM, "Death Worms Target Monsters", true, "True if wild deathworms are allowed to target and attack monsters");
+        this.disableDeathWormTaming = bool(DEATH_WORM, "Disable Death Worm Taming", false, "Prevents taming wild death worms. Eggs still hatch into wild death worms. Existing pets keep their owners. Restart required.");
+        requiresRestart(DEATH_WORM, "Disable Death Worm Taming");
+
+        // Mobs - Dread
+        this.spawnLiches = bool(DREAD, "Spawn Liches", true, "True if dread liches are allowed to spawn");
+        this.lichSpawnRate = integer(DREAD, "Lich Spawn Weight", 2, 1, 10000, "Dread Lich spawn weight. Lower = lower chance to spawn");
+        migrate(config, "Dread Spawner Entity Counts)", DREAD, "Dread Spawner Entity Count");
+        this.maxDreadSpawnerEntities = integer(DREAD, "Dread Spawner Entity Count", 2, 1, 100, "Maximum counts of Entities can once spawned by a Dread Spawner");
+        this.dreadGang = strings(DREAD, "Dread Gang", new String[0], "These entities are on the same team as dread mobs");
+
+        // Mobs - Ghost
+        this.ghostMaxHealth = decimal(GHOST, "Ghost Max Health", 30F, 1.0F, 10000.0F, "Maximum ghost health.");
+        this.ghostAttackStrength = decimal(GHOST, "Ghost Attack Strength", 3F, 0.0F, 10000.0F, "Maximum ghost attack strength.");
+        this.ghostSpawnFromPlayerDeaths = bool(GHOST, "Player Death Spawns Ghost", true, "True if allow spawn ghost when player death");
+        migrate(config, "Ghost Spawn Rate At Graveyard Soid", GHOST, "Ghost Spawn Rate At Graveyard Soil");
+        this.ghostSpawnChanceFromGraveyardSoil = integer(GHOST, "Ghost Spawn Rate At Graveyard Soil", 9, 1, 100, "Chance graveyard soil spawn a ghost, Higher number = more rare");
+
+        // Mobs - Gorgon
+        this.gorgonMaxHealth = decimal(GORGON, "Gorgon Max Health", 100, 1, 10000, "Maximum gorgon health");
+        this.gorgonPetrificationChargeTicks = integer(GORGON, "Gorgon Petrification Charge Ticks", 20, 1, Integer.MAX_VALUE, "Consecutive ticks of eye contact required for a gorgon to petrify its target");
+
+        // Mobs - Hippocampus
+        this.spawnHippocampus = bool(HIPPOCAMPUS, "Spawn Hippocampus", true, "True if hippocampi are allowed to spawn");
+        this.hippocampusSpawnChance = integer(HIPPOCAMPUS, "Spawn Hippocampus Chance", 70, 1, 10000, "1 out of this number chance per chunk for generation");
+        this.disableHippocampusTaming = bool(HIPPOCAMPUS, "Disable Hippocampus Taming", false, "Prevents taming wild hippocampi. Existing pets keep their owners. Restart required.");
+        requiresRestart(HIPPOCAMPUS, "Disable Hippocampus Taming");
+        this.hippocampusTameItem = string(HIPPOCAMPUS, "Hippocampus Tame Item", "minecraft:prismarine_crystals", "Hippocampus tame item; supports OreDict");
+
+        // Mobs - Hippogryph
+        this.spawnHippogryphs = bool(HIPPOGRYPH, "Spawn Hippogryphs", true, "True if hippogryphs are allowed to spawn");
+        this.hippogryphSpawnRate = integer(HIPPOGRYPH, "Hippogryph Spawn Weight", 2, 1, 10000, "Hippogryph spawn weight. Lower = lower chance to spawn.");
+        this.hippogryphFlightSpeed = decimal(HIPPOGRYPH, "Hippogryph Flight Speed", 1, 0, 10, "Hippogryph flight speed modifier; all hippogryph speeds are multiplied with this number");
+        this.disableHippogryphTaming = bool(HIPPOGRYPH, "Disable Hippogryph Taming", false, "Prevents taming wild hippogryphs. Existing pets keep their owners.");
+        this.hippogryphTameItem = string(HIPPOGRYPH, "Hippogryph Tame Item", "minecraft:rabbit_foot", "Hippogryph tame item; supports OreDict");
+
+        // Mobs - Hydra
+        this.hydraMaxHealth = decimal(HYDRA, "Hydra Max Health", 250, 1, 10000, "Maximum hydra health");
+
+        // Mobs - Myrmex
+        this.myrmexColonySize = integer(MYRMEX, "Myrmex Colony Max Size", 80, 10, 10000, "How many maximum individuals a myrmex colony can have.");
+        this.myrmexBaseAttackStrength = decimal(MYRMEX, "Myrmex Base Attack Strength", 3, 1, 10000, "Base Myrmex(worker) attack strength");
+        this.myrmexPregnantTicks = integer(MYRMEX, "Myrmex Gestation Length", 2500, 1, 10000, "How many ticks it takes for a Myrmex Queen to produce an egg.");
+        // The egg and larva lengths used to share one key, so both start from its value.
+        migrate(config, "Myrmex Hatch Length", MYRMEX, "Myrmex Egg Hatch Length");
+        this.myrmexEggTicks = integer(MYRMEX, "Myrmex Egg Hatch Length", 3000, 1, 10000, "How many ticks it takes for a Myrmex Egg to hatch.");
+        migrate(config, "Myrmex Hatch Length", MYRMEX, "Myrmex Larva Growth Length");
+        this.myrmexLarvaTicks = integer(MYRMEX, "Myrmex Larva Growth Length", 3000, 1, 100000, "How many ticks it takes for a Myrmex to move from a larva to a pupa, and from a pupa to an adult.");
+        this.myrmexJungleRepItems = strings(MYRMEX, "Myrmex Jungle Reputation Items", new String[]{"iceandfire:myrmex_jungle_resin 5"}, "How much reputation the player will receive for donating a specific item to a jungle myrmex worker");
+        this.myrmexDesertRepItems = strings(MYRMEX, "Myrmex Desert Reputation Items", new String[]{"iceandfire:myrmex_desert_resin 5"}, "How much reputation the player will receive for donating a specific item to a desert myrmex worker");
+
+        // Mobs - Pixie
+        this.pixiesStealItems = bool(PIXIE, "Pixies Steal Items", true, "True if pixies are allowed to steal from players");
+        this.disablePixieTaming = bool(PIXIE, "Disable Pixie Taming", false, "Prevents taming wild pixies. Existing pets keep their owners. Restart required.");
+        requiresRestart(PIXIE, "Disable Pixie Taming");
+        this.jarSmallSlimes = bool(PIXIE, "Jar Small Slimes", true, "True if tiny slimes and magma cubes can be caught in empty jars");
+        this.jarSlimeProduction = bool(PIXIE, "Jarred Slimes Produce Items", true, "True if jarred slimes and magma cubes occasionally produce a slimeball or magma cream");
+
+        // Mobs - Sea Serpent
+        this.spawnSeaSerpents = bool(SEA_SERPENT, "Spawn Sea Serpents", true, "True if sea serpents are allowed to spawn");
+        this.seaSerpentSpawnChance = integer(SEA_SERPENT, "Spawn Sea Serpent Chance", 200, 1, 10000, "1 out of this number chance per chunk for generation");
+        this.seaSerpentBaseHealth = decimal(SEA_SERPENT, "Sea Serpent Base Health", 20, 1, 10000, "Default sea serpent health, this is scaled to the sea serpent's particular size");
+        this.seaSerpentAttackStrength = decimal(SEA_SERPENT, "Sea Serpent Base Attack Strength", 4, 1, 10000, "Default sea serpent attack strength, this is scaled to the sea serpent's particular size");
+        this.seaSerpentGriefing = bool(SEA_SERPENT, "Sea Serpent Griefing", true, "Whether or not sea serpents can break weak blocks in their way");
+
+        // Mobs - Siren
+        this.sirenMaxHealth = decimal(SIREN, "Siren Max Health", 50, 1, 10000, "Maximum siren health");
+        this.sirenMaxSingTime = integer(SIREN, "Siren Max Sing Time", 12000, 100, 24000, "how long(in ticks) can a siren use its sing effect on a player, without a cooldown.");
+        this.sirenTimeBetweenSongs = integer(SIREN, "Siren Time Between Songs", 2000, 100, 24000, "how long(in ticks) a siren has to wait after failing to lure in a player");
+
+        // Mobs - Stymphalian Bird
+        this.spawnStymphalianBirds = bool(STYMPHALIAN_BIRD, "Spawn Stymphalian Birds", true, "True if stymphalian birds are allowed to spawn");
+        this.stymphalianBirdSpawnChance = integer(STYMPHALIAN_BIRD, "Spawn Stymhphalian Bird Chance", 100, 1, 10000, "1 out of this number chance per chunk for generation");
+        this.stymphalianBirdTargetSearchLength = integer(STYMPHALIAN_BIRD, "Stymphalian Bird Target Search Length", 64, 1, 10000, "How many blocks away can stymphalian birds spot potential prey. Note that increasing this could cause lag.");
+        this.stympahlianBirdAttackAnimals = bool(STYMPHALIAN_BIRD, "Stymphalian Birds Target Animals", false, "True if stymphalian birds are allowed to target and attack animals");
+        this.stymphalianBirdFeatherAttackStength = decimal(STYMPHALIAN_BIRD, "Stymphalian Bird Feather Attack Strength", 1, 0, 10000, "Stymphalian bird feather attack strength.");
+        this.stymphalianBirdFeatherDropChance = integer(STYMPHALIAN_BIRD, "Stymphalian Bird Feather Drop Chance", 25, 0, 10000, "1/this number chance for a stymphalian feather to turn into an item before despawning. Zero means never.");
+        this.stymphalianBirdFlockLength = integer(STYMPHALIAN_BIRD, "Stymphalian Bird Flock Length", 40, 1, 10000, "How far away stymphalian birds will consider other birds to be in the same flock.");
+        this.stymphalianBirdFlightHeight = integer(STYMPHALIAN_BIRD, "Max Stymphalian Bird Flight Height", 80, 10, Integer.MAX_VALUE, "How high stymphalian birds can fly, in Y height.");
+        this.stymphalianBirdsOreDictDrops = bool(STYMPHALIAN_BIRD, "Stymphalian Birds drop ore dict items", true, "True if stymphalian birds can drop items registered in the ore dictionary to ingotCopper, ingotBronze, nuggetCopper, nuggetBronze.");
+
+        // Mobs - Troll
+        this.spawnTrolls = bool(TROLL, "Spawn Trolls", true, "True if trolls are allowed to spawn");
+        this.trollSpawnRate = integer(TROLL, "Troll Spawn Weight", 60, 1, 10000, "Troll spawn weight. Lower = lower chance to spawn");
+        this.trollSpawnCheckChance = integer(TROLL, "Troll Spawn Check Chance", 1, 1, 10000, "A double check to see if the game can spawn trolls. Higher number = lower chance to spawn.");
+        this.trollMaxHealth = decimal(TROLL, "Troll Max Health", 50, 1, 10000, "Maximum troll health");
+        this.trollAttackStrength = decimal(TROLL, "Troll Attack Strength", 10, 1, 10000, "Troll attack strength");
+        this.trollsDropWeapon = bool(TROLL, "Trolls Drop Weapon", true, "True if trolls are allowed to drop their weapon on death.");
+
+        // Items
+        this.chunkLoadSummonCrystal = bool(ITEMS, "Chunk Load Summon Crystal", true, "True if the summon crystal can load chunks to find dragons.");
+        this.sirenFluteMobBlacklist = Arrays.asList(strings(ITEMS, "Siren Flute Mob Blacklist", new String[]{}, "IDs of mobs that the siren flute will not work on"));
+        this.bloodedDragonArmorSetEffectCooldown = integer(ITEMS, "Blooded Dragon Armor Set Effect Cooldown", 100, 10, 1000, "Length in required between the activation of the Blooded Dragon Armor Set Effects");
+
+        // Items - Weapons and Armor
+        this.dragonsteelBaseDamage = decimal(WEAPONS, "Dragonsteel Sword Base Attack Strength", 25, 5, Integer.MAX_VALUE, "Default attack strength of a dragonsteel sword.");
+        this.dragonsteelBaseArmor = integer(WEAPONS, "Dragonsteel Base Armor", 12, 7, Integer.MAX_VALUE, "Default armor value of dragonsteel chestplate.");
+        this.dragonsteelBaseDurability = integer(WEAPONS, "Dragonsteel Base Durability", 8000, 1, Integer.MAX_VALUE, "Default durability value of dragonsteel sword.");
+        requiresRestart(WEAPONS, "Dragonsteel Sword Base Attack Strength", "Dragonsteel Base Armor", "Dragonsteel Base Durability");
+        this.dragonsteelKnockback = bool(WEAPONS, "Dragonsteel Knockback", true, "Whether or not should dragonsteel tools knockback the target on hit");
+        this.tideTridentBaseDamage = decimal(WEAPONS, "Base damage for the Tide Trident", 13.0F, 1, 10000, "Base damage for the Tide Trident");
+        this.tideTridentUnderwaterDamageMultiplier = decimal(WEAPONS, "Tide Trident Underwater Damage Multiplier", 2.0F, 1, 10000, "Damage multiplier for the Tide Trident - applied when the trident is underwater");
+        this.phantasmalBladeAttackSpeedModifier = decimal(WEAPONS, "Phantasmal Blade Attack Speed Modifier", -2.4F, -3.9F, 10.0F, "Attack speed modifier of the phantasmal blade, added to the base player attack speed of 4.0. More negative is slower (vanilla swords use -2.4).");
+        this.phantasmalBladeShotCooldown = integer(WEAPONS, "Phantasmal Blade Shot Cooldown", 20, 0, 1200, "Ticks between phantasmal blade shots (20 ticks = 1 second). Lower is faster.");
+
+        // Items - Arrows
+        this.dragonboneArrowDamage = decimal(ARROWS, "Dragonbone Arrow Damage", 10.0F, 0.5F, 100.0F, "Base damage of dragonbone arrows (vanilla arrows use 2). Multiplied by arrow speed on impact, so a fully drawn bow deals roughly 3x this. Power enchantment adds on top.");
+        this.amphithereArrowDamage = decimal(ARROWS, "Amphithere Arrow Damage", 2.5F, 0.5F, 100.0F, "Base damage of amphithere arrows (vanilla arrows use 2). Multiplied by arrow speed on impact.");
+        this.hydraArrowDamage = decimal(ARROWS, "Hydra Arrow Damage", 5.0F, 0.5F, 100.0F, "Base damage of hydra arrows (vanilla arrows use 2). Multiplied by arrow speed on impact.");
+        this.seaSerpentArrowDamage = decimal(ARROWS, "Sea Serpent Arrow Damage", 3.0F, 0.5F, 100.0F, "Base damage of sea serpent arrows (vanilla arrows use 2). Multiplied by arrow speed on impact.");
+        this.stymphalianArrowDamage = decimal(ARROWS, "Stymphalian Arrow Damage", 3.5F, 0.5F, 100.0F, "Base damage of stymphalian arrows (vanilla arrows use 2). Multiplied by arrow speed on impact.");
+
+        // Items - Hydra Heart
+        this.hydraHeartDurability = integer(HYDRA_HEART, "Hydra Heart Durability", 800, 1, 100000, "Durability of the hydra heart. It loses 1 durability each time it applies regeneration.");
+        this.hydraHeartRegenSeconds = integer(HYDRA_HEART, "Hydra Heart Regeneration Duration", 10, 1, 60, "Duration in seconds of the regeneration applied by the hydra heart. The level is re-evaluated each time it runs out.");
+        this.hydraHeartRegenAmplifierBelow100 = integer(HYDRA_HEART, "Hydra Heart Regeneration Amplifier (below 100% health)", 0, -1, 9, "Regeneration amplifier (0 = Regeneration I) when health is under 100%. -1 disables regeneration at this health range.");
+        this.hydraHeartRegenAmplifierBelow75 = integer(HYDRA_HEART, "Hydra Heart Regeneration Amplifier (below 75% health)", 1, -1, 9, "Regeneration amplifier (0 = Regeneration I) when health is under 75%. -1 disables regeneration at this health range.");
+        this.hydraHeartRegenAmplifierBelow50 = integer(HYDRA_HEART, "Hydra Heart Regeneration Amplifier (below 50% health)", 2, -1, 9, "Regeneration amplifier (0 = Regeneration I) when health is under 50%. -1 disables regeneration at this health range.");
+        this.hydraHeartRegenAmplifierBelow25 = integer(HYDRA_HEART, "Hydra Heart Regeneration Amplifier (below 25% health)", 3, -1, 9, "Regeneration amplifier (0 = Regeneration I) when health is under 25%. -1 disables regeneration at this health range.");
+
+        // World Generation
+        this.worldGenDistance = integer(WORLD_GENERATION, "World Gen Distance", 500, 0, Integer.MAX_VALUE, "How far apart dragon dens, cyclops caves, gorgon temples etc should spawn apart from eachother (this is kept seperate for each type: a dragon roost can still spawn next to a myrmex hive)");
+        this.dangerousWorldGenDistanceLimit = integer(WORLD_GENERATION, "Dangerous World Gen Distance From Spawn", 800, 0, Integer.MAX_VALUE, "How many blocks away does dangerous(dragons, cyclops, etc.) world gen have to generate from spawn");
+        this.spawnStructuresOnSuperflat = bool(WORLD_GENERATION, "Generate All Structures on Superflat", true, "Whether to generate structures or mobs on superflat worlds");
+        this.useDimensionBlackList = bool(WORLD_GENERATION, "use Dimension Blacklist", false, "true to use dimensional blacklist, false to use the whitelist.");
+        this.dragonBlacklistedDimensions = ints(WORLD_GENERATION, "Blacklisted Dragon Dimensions", new int[]{-1, 1}, "Dragons cannot spawn in these dimensions' IDs");
+        this.dragonWhitelistedDimensions = ints(WORLD_GENERATION, "Whitelisted Dragon Dimensions", new int[]{0}, "Dragons can only spawn in these dimensions' IDs");
+        this.structureBlacklistedDimensions = ints(WORLD_GENERATION, "Blacklisted Misc. Structure Dimensions", new int[]{-1, 1}, "Misc Structures(Cyclops caves, Gorgon temples, etc) cannot spawn in these dimensions' IDs");
+        this.structureWhitelistedDimensions = ints(WORLD_GENERATION, "Whitelisted Misc. Structure Dimensions", new int[]{0}, "Misc Structures(Cyclops caves, Gorgon temples, etc) can only spawn in these dimensions' IDs");
+
+        // World Generation - Ores
+        this.generateSilverOre = bool(ORES, "Generate Silver Ore", true, "Whether to generate silver ore or not");
+        this.generateCopperOre = bool(ORES, "Generate Copper Ore", true, "Whether to generate copper ore or not");
+        this.generateSapphireOre = bool(ORES, "Generate Sapphire Ore", true, "Whether to generate sapphire ore or not");
+        this.generateAmethystOre = bool(ORES, "Generate Amethyst Ore", true, "Whether to generate amethyst ore or not");
+
+        // World Generation - Biomes
+        this.spawnGlaciers = bool(BIOMES, "Generate Glaciers", true, "Whether to generate glacier biomes or not");
+        this.glacierSpawnChance = integer(BIOMES, "Glacier Spawn Weight", 4, 1, 10000, "Glacier Spawn Weight. Higher number = more common");
+
+        // World Generation - Dragon Structures
+        this.generateDragonSkeletons = bool(DRAGON_STRUCTURES, "Generate Dragon Skeletons", true, "Whether to generate dragon skeletons or not");
+        this.generateDragonSkeletonChance = integer(DRAGON_STRUCTURES, "Generate Dragon Skeleton Chance", 700, 1, 10000, "1 out of this number chance per chunk for generation");
+        this.generateDragonDens = bool(DRAGON_STRUCTURES, "Generate Dragon Caves", true, "Whether to generate dragon caves or not");
+        this.generateDragonDenChance = integer(DRAGON_STRUCTURES, "Generate Dragon Cave Chance", 375, 1, 10000, "1 out of this number chance per chunk for generation");
+        this.generateDragonRoosts = bool(DRAGON_STRUCTURES, "Generate Dragon Roosts", true, "Whether to generate dragon roosts or not");
+        this.generateDragonRoostChance = integer(DRAGON_STRUCTURES, "Generate Dragon Roost Chance", 400, 1, 10000, "1 out of this number chance per chunk for generation");
+        this.oreToStoneRatioForDragonCaves = integer(DRAGON_STRUCTURES, "Dragon Cave Ore Ratio", 45, 1, 10000, "Ratio of Stone(this number) to Ores in Dragon Caves");
+        this.dragonDenGoldAmount = integer(DRAGON_STRUCTURES, "Dragon Den Gold Amount", 4, 1, 10000, "1 out of this number chance per block that gold will generate in dragon lairs.");
+
+        // World Generation - Structures
+        this.generateCyclopsCaves = bool(STRUCTURES, "Spawn Cyclopes Caves", true, "True if cyclops caves are allowed to spawn");
+        this.spawnCyclopsCaveChance = integer(STRUCTURES, "Spawn Cyclops Cave Chance", 60, 1, 10000, "1 out of this number chance per chunk for generation");
+        this.spawnGorgons = bool(STRUCTURES, "Spawn Gorgons", true, "True if gorgon temples are allowed to spawn");
+        this.spawnGorgonsChance = integer(STRUCTURES, "Spawn Gorgon Chance", 75, 1, 10000, "1 out of this number chance per chunk for generation");
+        this.generateGraveyards = bool(STRUCTURES, "Generate Graveyards", true, "True if graveyards are allowed to generate");
+        this.generateGraveyardChance = integer(STRUCTURES, "Graveyards Generate Chance", 256, 1, 10000, "One out of this number chance per chunk to generate a Graveyard.");
+        this.generateHydraCaves = bool(STRUCTURES, "Generate Hydra Caves", true, "True if hydra caves are allowed to generate");
+        this.generateHydraChance = integer(STRUCTURES, "Hydra Caves Gen Chance", 200, 1, 10000, "One out of this number chance per chunk to generate a hydra cave.");
+        this.generateMausoleums = bool(STRUCTURES, "Generate Mausoleums", true, "True if mausoleums are allowed to generate. They stay available even when Dreadlands is disabled, which keeps the dread blocks and mobs they use registered.");
+        this.generateMausoleumChance = integer(STRUCTURES, "Mausoleum Gen Chance", 1800, 1, 10000, "One out of this number chance per chunk to generate a mausoleum.");
+        this.generateMyrmexColonies = bool(STRUCTURES, "Spawn Myrmex", true, "True if myrmex colonies are allowed to spawn");
+        this.myrmexColonyGenChance = integer(STRUCTURES, "Myrmex Colony Gen Chance", 150, 1, 10000, "One out of this number chance per chunk to generate a myrmex hive.");
+        this.spawnPixies = bool(STRUCTURES, "Spawn Pixies", true, "True if pixie villages are allowed to spawn");
+        this.spawnPixiesChance = integer(STRUCTURES, "Spawn Pixies Chance", 60, 1, 10000, "1 out of this number chance per chunk for generation");
+        this.pixieVillageSize = integer(STRUCTURES, "Pixie Village Size", 5, 1, 10000, "size of pixie villages");
+        this.pixieVillageBiomeBlacklist = strings(STRUCTURES, "Blacklisted Biomes from Pixie Village Generation", new String[]{"minecraft:roofed_forest", "biomesoplenty:ominous_woods", "biomesoplenty:mystic_grove"}, "Biomes that pixie villages will not be generated in (e.g. minecraft:plains or roofed_forest)");
+        this.pixieVillageBiomeBlacklistIsWhitelist = bool(STRUCTURES, "Blacklisted Biomes from Pixie Village Generation is a Whitelist", true, "If true, then the blacklist will act as a whitelist.");
+        this.generateSirenIslands = bool(STRUCTURES, "Spawn Sirens", true, "True if siren islands are allowed to spawn");
+        this.generateSirenChance = integer(STRUCTURES, "Spawn Sirens Chance", 300, 1, 10000, "1 out of this number chance per chunk for generation");
+        this.generateSnowVillages = bool(STRUCTURES, "Generate Snow Villages", true, "Whether to generate snow villages or not");
+        this.generateSnowVillageChance = integer(STRUCTURES, "Generate Snow Village Chance", 100, 1, 10000, "1 out of this number chance per chunk for generation");
+
+        // Biome Filters
         BiomeSpawnFilter.load(config);
-        this.logStartupVerse = config.getBoolean("Log Startup Verse", "all", false, "Whether to print the startup verse and season 8 comment to the console.");
-        this.baublesIntegration = config.getBoolean("Baubles Integration", "all", true, "If true and Baubles is installed, the cyclops eye (charm) and hydra heart (charm) can be worn in Baubles slots and keep their effects while worn.");
-        this.customMainMenu = config.getBoolean("Custom main menu", "all", true, "Whether to display the dragon on the main menu or not");
-        this.useVanillaFont = config.getBoolean("Use Vanilla Font", "all", false, "Whether to use the vanilla font in the bestiary or not");
-        this.generateSilverOre = config.getBoolean("Generate Silver Ore", "all", true, "Whether to generate silver ore or not");
-        this.generateCopperOre = config.getBoolean("Generate Copper Ore", "all", true, "Whether to generate copper ore or not");
-        this.logCascadingWorldGen = config.getBoolean("Log Cascading World Gen", "all", false, "Whether to log cascading world gen lag. We hope to fix all cascading lag in the future, but the server console spam is over the top.");
-        this.worldGenDistance = config.getInt("World Gen Distance", "all", 500, 0, Integer.MAX_VALUE, "How far apart dragon dens, cyclops caves, gorgon temples etc should spawn apart from eachother (this is kept seperate for each type: a dragon roost can still spawn next to a myrmex hive)");
-        this.generateSapphireOre = config.getBoolean("Generate Sapphire Ore", "all", true, "Whether to generate sapphire ore or not");
-        this.generateAmethystOre = config.getBoolean("Generate Amethyst Ore", "all", true, "Whether to generate amethyst ore or not");
-        this.generateDragonSkeletons = config.getBoolean("Generate Dragon Skeletons", "all", true, "Whether to generate dragon skeletons or not");
-        this.generateDragonSkeletonChance = config.getInt("Generate Dragon Skeleton Chance", "all", 700, 1, 10000, "1 out of this number chance per chunk for generation");
-        this.generateDragonDens = config.getBoolean("Generate Dragon Caves", "all", true, "Whether to generate dragon caves or not");
-        this.generateDragonDenChance = config.getInt("Generate Dragon Cave Chance", "all", 375, 1, 10000, "1 out of this number chance per chunk for generation");
-        this.generateDragonRoosts = config.getBoolean("Generate Dragon Roosts", "all", true, "Whether to generate dragon roosts or not");
-        this.generateDragonRoostChance = config.getInt("Generate Dragon Roost Chance", "all", 400, 1, 10000, "1 out of this number chance per chunk for generation");
-        this.dragonDenGoldAmount = config.getInt("Dragon Den Gold Amount", "all", 4, 1, 10000, "1 out of this number chance per block that gold will generate in dragon lairs.");
-        this.generateSnowVillages = config.getBoolean("Generate Snow Villages", "all", true, "Whether to generate snow villages or not");
-        this.generateSnowVillageChance = config.getInt("Generate Snow Village Chance", "all", 100, 1, 10000, "1 out of this number chance per chunk for generation");
-        this.generateSnowVillages = config.getBoolean("Generate Snow Villages", "all", true, "Whether to generate snow villages or not");
-        this.dragonBlacklistedDimensions = config.get("all", "Blacklisted Dragon Dimensions", new int[]{-1, 1}, "Dragons cannot spawn in these dimensions' IDs").getIntList();
-        this.dragonWhitelistedDimensions = config.get("all", "Whitelisted Dragon Dimensions", new int[]{0}, "Dragons can only spawn in these dimensions' IDs").getIntList();
-        this.useDimensionBlackList = config.getBoolean("use Dimension Blacklist", "all", false, "true to use dimensional blacklist, false to use the whitelist.");
-        this.structureBlacklistedDimensions = config.get("all", "Blacklisted Misc. Structure Dimensions", new int[]{-1, 1}, "Misc Structures(Cyclops caves, Gorgon temples, etc) cannot spawn in these dimensions' IDs").getIntList();
-        this.structureWhitelistedDimensions = config.get("all", "Whitelisted Misc. Structure Dimensions", new int[]{0}, "Misc Structures(Cyclops caves, Gorgon temples, etc) can only spawn in these dimensions' IDs").getIntList();
-        this.spawnGlaciers = config.getBoolean("Generate Glaciers", "all", true, "Whether to generate glacier biomes or not");
-        this.glacierSpawnChance = config.getInt("Glacier Spawn Weight", "all", 4, 1, 10000, "Glacier Spawn Weight. Higher number = more common");
-        this.oreToStoneRatioForDragonCaves = config.getInt("Dragon Cave Ore Ratio", "all", 45, 1, 10000, "Ratio of Stone(this number) to Ores in Dragon Caves");
-        this.dangerousWorldGenDistanceLimit = config.getInt("Dangerous World Gen Distance From Spawn", "all", 800, 0, Integer.MAX_VALUE, "How many blocks away does dangerous(dragons, cyclops, etc.) world gen have to generate from spawn");
-        this.spawnStructuresOnSuperflat = config.getBoolean("Generate All Structures on Superflat", "all", true, "Whether to generate structures or mobs on superflat worlds");
-        this.dragonBlockBreakingDropChance = config.getFloat("Dragon Block Breaking Drop Chance", "all", 0.1F, 0.0F, 1.0F, "The percentage chance for a block to drop as an item when a dragon breaks it.");
-        this.disableDragonTaming = config.getBoolean("Disable Dragon Taming", "all", false, "Disables dragon taming, including creative dragon meal. Eggs still hatch into wild dragons. Existing tamed dragons permanently lose ownership when loaded. Restart required.");
-        this.dragonEggTime = config.getInt("Dragon Egg Hatch Time", "all", 7200, 1, Integer.MAX_VALUE, "How long it takes(in ticks) for a dragon egg to hatch");
-        this.dragonGriefing = config.getInt("Dragon Griefing", "all", 0, 0, 2, "Dragon griefing - 2 is no griefing, 1 is breaking weak blocks, 0 is default");
-        this.dynamicTreesCompat = config.getBoolean("Dynamic Trees Compat", "all", true, "If Dynamic Trees is installed, dragon breath turns whole trees into charred or frozen copies of themselves instead of destroying single branches. Disable to use the default behavior.");
-        this.leafBurnEffects = config.getBoolean("Leaf Destruction Effects", "all", true, "Show leaves burning away (fire breath) or freezing and shattering (ice breath) when dragon breath destroys them, including whole Dynamic Trees trees, instead of the leaves vanishing instantly. Client-side particles only.");
-        this.burntBranchDecayChance = config.getFloat("Charred and Frozen Branch Decay Chance", "all", 0.25F, 0.0F, 1.0F, "Chance per random tick for a charred or frozen tree branch (left by dragon breath on Dynamic Trees trees) to shrink by one step and eventually vanish. 0 disables decay.");
-        this.tamedDragonGriefing = config.getBoolean("Tamed Dragon Griefing", "all", true, "True if tamed dragons can follow the griefing rules.");
-        this.dragonFlapNoiseDistance = config.getInt("Dragon Flap Noise Distance", "all", 4, 0, 10000, "Dragon Flap Noise Distance - Larger number, further away you can hear it");
-        this.dragonFluteDistance = config.getInt("Dragon Flute Distance", "all", 4, 0, 10000, "Dragon Flute Distance - how many chunks away is the dragon flute effective?");
-        this.dragonHealth = config.getInt("Dragon Health", "all", 500, 1, 100000, "Max dragon health. Health is scaled to this");
-        this.lightningDragonHealAmount = config.getInt("Lightning Dragon Healing Amount", "all", 15, 0, 100000, "The amount of health lightning dragons heal when they get hit by a lightning bolt.");
-        this.dragonAttackDamage = config.getInt("Dragon Attack Damage", "all", 17, 1, 10000, "Max dragon attack damage. Attack Damage is scaled to this");
-        this.dragonAttackDamageFire = config.getFloat("Dragon Attack Damage(Fire breath)", "all", 2.0F, 0, 10000, "Damage dealt from a successful fire breath attack. Attack Damage is scaled to by age, so a stage 5 dragon will deal 5x as much as this number");
-        this.dragonAttackDamageIce = config.getFloat("Dragon Attack Damage(Ice breath)", "all", 2.5F, 0, 10000, "Damage dealt from a successful ice breath attack. Attack Damage is scaled to by age, so a stage 5 dragon will deal 5x as much as this number");
-        this.dragonAttackDamageLightning = config.getFloat("Dragon Attack Damage(Lightning breath)", "all", 3.5F, 0, 10000, "Damage dealt from a successful lightning breath attack. Attack Damage is scaled to by age, so a stage 5 dragon will deal 5x as much as this number");
 
-        this.fireDragonUseSmokeAttack = config.getBoolean("Fire Dragon Ash Attack", "all", true, "Should Fire Dragon use Smoke attack when target immune fire.");
-        this.dragonAttackDamageSmokeDecrease = config.getFloat("Dragon Attack Damage(Smoke breath)", "all", 2.0F, 1, 10000, "Damage decrease percentage when fire dragon use smoke attack.");
+        // Dreadlands
+        this.enableDreadlands = bool(DREADLANDS, "Enable Dreadlands", true, "Enable dreadland dimension.");
+        requiresRestart(DREADLANDS, "Enable Dreadlands");
+        this.dreadlandsVanillaSnow = bool(DREADLANDS, "Dreadlands Vanilla Snow", false, "Use the normal Minecraft snow look in the Dreadlands instead of the thick dread snow. The snow also no longer fades after the Dread Queen is defeated.");
+        this.ballistaBaseDamage = integer(DREADLANDS, "Ballista Arrow Damage", 10, 1, 100, "Maximum castle ballista arrow strength.");
+        this.castleBallistaFireInterval = integer(DREADLANDS, "Castle Ballista Fire Interval", 60, 1, 1200, "Maximum ticks between castle ballista shots (20 ticks = 1 second). Lower is faster.");
+        this.finalBallistaCooldown = integer(DREADLANDS, "Final Ballista Cooldown", 100, 1, 1200, "Ticks between final ballista shots when ridden (20 ticks = 1 second). Lower is faster.");
 
-        this.maxDragonFlight = config.getInt("Max Dragon Flight Height", "all", 128, 100, Integer.MAX_VALUE, "How high dragons can fly, in Y height.");
-        this.dragonGoldSearchLength = config.getInt("Dragon Gold Search Length", "all", 30, 0, 10000, "How far away dragons will detect gold blocks being destroyed or chests being opened");
-        this.canDragonsDespawn = config.getBoolean("Dragons Despawn", "all", true, "True if dragons can despawn. Note that if this is false there may be SERIOUS lag issues.");
-        this.doDragonsSleep = config.getBoolean("Tamed Dragons Sleep", "all", true, "True if tamed dragons go to sleep at night.");
-        this.dragonDigWhenStuck = config.getBoolean("Dragons Dig When Stuck", "all", true, "True if dragons can break blocks if they get stuck. Turn this off if your dragons randomly explode.");
-        this.dragonDropSkull = config.getBoolean("Dragons Drop Skull", "all", true, "True if dragons can drop their skull on death.");
-        this.dragonDropHeart = config.getBoolean("Dragons Drop Heart", "all", true, "True if dragons can drop their heart on death.");
-        this.dragonDropBlood = config.getBoolean("Dragons Drop Blood", "all", true, "True if dragons can drop their blood on death.");
-        this.explosiveDragonBreath = config.getBoolean("Explosive Dragon Breath", "all", false, "True if dragons fire/ice/lightning charges create secondary explosions that launch blocks everywhere. Turn this to true if you like unfair explosions. Or lag.");
-        this.dragonTargetSearchLength = config.getInt("Dragon Target Search Length", "all", 128, 1, 10000, "How many blocks away can dragons spot potential prey. Note that increasing this could cause lag.");
-        this.dragonWanderFromHomeDistance = config.getInt("Dragon Wander From Home Distance", "all", 40, 1, 10000, "How many blocks away can dragons wander from their defined \"home\" position.");
-        this.dragonMaxHunger = config.getInt("Dragon Max Hunger", "all", 100, 1, 1000000, "Maximum dragon hunger.");
-        this.dragonStartingHunger = config.getInt("Dragon Starting Hunger", "all", 100, 0, 1000000, "Starting hunger for newly spawned and hatched dragons, capped at Dragon Max Hunger. Does not change saved dragons.");
-        this.dragonHuntHungerThreshold = config.getInt("Dragon Hunt Hunger Threshold", "all", 90, 0, 100, "Dragons hunt wildlife when hunger is below this percentage of Dragon Max Hunger. 0 disables hunger-driven hunting. Does not prevent wild dragons attacking players or retaliation.");
-        this.dragonHungerTickRate = config.getInt("Dragon Hunger Tick Rate", "all", 3000, 1, Integer.MAX_VALUE, "Awake ticks between losing one hunger point, including dragons with aging disabled. 20 ticks = 1 second.");
-        this.dragonFlightChance = config.getFloat("Dragon Flight Chance Per Tick", "all", 0.000666F, 0F, 1F, "Every tick a RNG decides whether this dragon should start flying or not, based on this chance");
-        this.dragonIceImmuneEntities = config.getStringList("Entities immune to dragon ice", "all", new String[0], "Entities listed here will not be affected by dragon ice freezing");
-        this.dragonFireImmuneEntities = config.getStringList("Entities immune to dragon fire", "all", new String[0], "Entities listed here will not be affected by dragon fire burning");
-        this.dragonLightningImmuneEntities = config.getStringList("Entities immune to dragon lightning", "all", new String[0], "Entities listed here will not be affected by dragon lightning electrocuting");
-        this.stoneImmuneEntities = config.getStringList("Entities immune to being turned to stone", "all", new String[]{"iceandfire:dread_queen", "minecraft:wither"}, "Entities listed here will never be turned to stone");
-        this.chainImmuneEntities = config.getStringList("Entities immune to being tied to a chain", "all", new String[0], "Entities listed here can't be tied to chains");
-        this.dragonBreakBlockCooldown = config.getInt("Dragon Block Break Cooldown", "all", 5, 0, 10000, "Every interval of this number in ticks, dragon allowed to break blocks.");
-        this.villagersFearDragons = config.getBoolean("Villagers Fear Dragons", "all", true, "True if villagers should run away and hide from dragons and other hostile Ice and Fire mobs.");
-        this.animalsFearDragons = config.getBoolean("Animals Fear Dragons", "all", true, "True if animals should run away and hide from dragons and other hostile Ice and Fire mobs.");
-        this.blacklistedBreakBlocks = config.getStringList("Blacklisted Blocks from Dragon", "all", new String[0], "Blacklist for blocks that dragons are not to break or burn. Ex. \"minecraft:sponge\" or \"rats:rat_crafting_table\"");
-        this.noDropBreakBlocks = config.getStringList("No-Drop Blocks from Dragon Block Breaking", "all", new String[]{"minecraft:stone", "minecraft:dirt", "minecraft:grass"}, "Blocks that will not drop as items when broken by a dragon. Ex. \"minecraft:chest\" or \"rats:rat_crafting_table\"");
-        this.blacklistBreakBlocksIsWhiteList = config.getBoolean("Blacklisted Blocks from Dragon is a Whitelist", "all", false, "If true, then the blacklist will act as a whitelist.");
-        this.dragonBreathImmuneBlocks = config.getStringList("Dragon Breath Immune Blocks", "all", new String[0], "Blocks that dragon breath and charges will not transform (charred/frozen/crackled) or destroy. Ex. \"minecraft:sponge\" or \"rats:rat_crafting_table\"");
-        this.completeDragonPathfinding = config.getBoolean("Intelligent Dragon Pathfinding", "all", false, "A more intelligent dragon pathfinding system, but is also laggier. Turn this on if you think dragons are too stupid.");
-        this.dragonAuto3rdPerson = config.getBoolean("Auto 3rd person when riding dragon", "all", true, "True if riding dragons should make the player take a 3rd person view automatically.");
+        // Compatibility
+        this.baublesIntegration = bool(COMPATIBILITY, "Baubles Integration", true, "If true and Baubles is installed, the cyclops eye (charm) and hydra heart (charm) can be worn in Baubles slots and keep their effects while worn.");
+        this.dynamicTreesCompat = bool(COMPATIBILITY, "Dynamic Trees Compat", true, "If Dynamic Trees is installed, dragon breath turns whole trees into charred or frozen copies of themselves instead of destroying single branches. Disable to use the default behavior.");
+        this.burntBranchDecayChance = decimal(COMPATIBILITY, "Charred and Frozen Branch Decay Chance", 0.25F, 0.0F, 1.0F, "Chance per random tick for a charred or frozen tree branch (left by dragon breath on Dynamic Trees trees) to shrink by one step and eventually vanish. 0 disables decay.");
+        this.weezerTinkers = bool(COMPATIBILITY, "Weezer", true, "Disable this to remove easter egg with tinkers installed.");
+        this.weezerTinkersDisarmChance = decimal(COMPATIBILITY, "Easter Egg Tinkers Tool Disarm chance", 0.2F, 0F, 1F, "Percentage of critical strike that will disarm with easter egg tinkers material.");
 
-        this.spawnHippogryphs = config.getBoolean("Spawn Hippogryphs", "all", true, "True if hippogryphs are allowed to spawn");
-        this.hippogryphSpawnRate = config.getInt("Hippogryph Spawn Weight", "all", 2, 1, 10000, "Hippogryph spawn weight. Lower = lower chance to spawn.");
-        this.hippogryphFlightSpeed = config.getFloat("Hippogryph Flight Speed", "all", 1, 0, 10, "Hippogryph flight speed modifier; all hippogryph speeds are multiplied with this number");
-        this.disableHippogryphTaming = config.getBoolean("Disable Hippogryph Taming", "all", false, "Prevents taming wild hippogryphs. Existing pets keep their owners.");
-        this.hippogryphTameItem = config.getString("Hippogryph Tame Item", "all", "minecraft:rabbit_foot", "Hippogryph tame item; supports OreDict");
+        for (Map.Entry<String, List<String>> entry : propertyOrder.entrySet()) {
+            config.setCategoryPropertyOrder(entry.getKey(), entry.getValue());
+        }
+        // Every old value has been moved by now, so the flat category can go.
+        if (config.hasCategory(LEGACY_CATEGORY)) {
+            config.removeCategory(config.getCategory(LEGACY_CATEGORY));
+        }
+    }
 
-        this.spawnGorgons = config.getBoolean("Spawn Gorgons", "all", true, "True if gorgon temples are allowed to spawn");
-        this.spawnGorgonsChance = config.getInt("Spawn Gorgon Chance", "all", 75, 1, 10000, "1 out of this number chance per chunk for generation");
-        this.gorgonMaxHealth = config.getFloat("Gorgon Max Health", "all", 100, 1, 10000, "Maximum gorgon health");
-        this.gorgonPetrificationChargeTicks = config.getInt("Gorgon Petrification Charge Ticks", "all", 20, 1, Integer.MAX_VALUE, "Consecutive ticks of eye contact required for a gorgon to petrify its target");
+    private void initCategories() {
+        category(GENERAL, "Logging and other options that fit nowhere else.");
+        category(CLIENT, "Visual and interface options. They only affect the player who changes them.");
+        category(DRAGONS, "Dragon behavior, taming, drops and how they react to the world.");
+        category(DRAGON_COMBAT, "Dragon health, melee and breath damage, and what their breath cannot harm.");
+        category(DRAGON_HUNGER, "How fast dragons get hungry and when they hunt.");
+        category(DRAGON_GRIEFING, "Which blocks dragons may break, burn or freeze.");
+        category(DRAGON_PATHFINDING, "Dragon pathfinding and server movement fixes.");
+        category(MOBS, "The creatures of Ice and Fire other than dragons. Structures they live in are under World Generation.");
+        category(AMPHITHERE, "Amphitheres.");
+        category(COCKATRICE, "Cockatrices.");
+        category(CYCLOPS, "Cyclopes. Cyclops caves are under World Generation.");
+        category(DEATH_WORM, "Death worms.");
+        category(DREAD, "Dread liches, dread spawners and the mobs that side with the dread.");
+        category(GHOST, "Ghosts.");
+        category(GORGON, "Gorgons. Gorgon temples are under World Generation.");
+        category(HIPPOCAMPUS, "Hippocampi.");
+        category(HIPPOGRYPH, "Hippogryphs.");
+        category(HYDRA, "Hydras. Hydra caves are under World Generation.");
+        category(MYRMEX, "Myrmex. Myrmex hives are under World Generation.");
+        category(PIXIE, "Pixies and jars. Pixie villages are under World Generation.");
+        category(SEA_SERPENT, "Sea serpents.");
+        category(SIREN, "Sirens. Siren islands are under World Generation.");
+        category(STYMPHALIAN_BIRD, "Stymphalian birds.");
+        category(TROLL, "Trolls.");
+        category(ITEMS, "Items, weapons and armor.");
+        category(WEAPONS, "Dragonsteel, the tide trident and the phantasmal blade.");
+        category(ARROWS, "Damage of the special arrows.");
+        category(HYDRA_HEART, "The regeneration given by the hydra heart.");
+        category(WORLD_GENERATION, "Where and how far apart structures generate. Only affects new chunks.");
+        category(ORES, "Ores.");
+        category(BIOMES, "Biomes added by the mod.");
+        category(DRAGON_STRUCTURES, "Dragon caves, roosts and skeletons.");
+        category(STRUCTURES, "The other structures of the mod and how often they generate.");
+        category(BIOME_FILTERS, "Biome whitelists and blacklists for structures and mob spawns. Requires a restart.");
+        category(STRUCTURE_BIOME_FILTERS, "A non-empty whitelist replaces the default biome rules of the structure. The blacklist always applies.");
+        category(MOB_BIOME_FILTERS, "A non-empty whitelist replaces the default biome rules of the mob. The blacklist always applies.");
+        category(DREADLANDS, "The Dreadlands dimension and the dread castle.");
+        category(COMPATIBILITY, "Integration with other mods.");
+    }
 
-        this.disablePixieTaming = config.getBoolean("Disable Pixie Taming", "all", false, "Prevents taming wild pixies. Existing pets keep their owners. Restart required.");
-        this.spawnPixies = config.getBoolean("Spawn Pixies", "all", true, "True if pixie villages are allowed to spawn");
-        this.spawnPixiesChance = config.getInt("Spawn Pixies Chance", "all", 60, 1, 10000, "1 out of this number chance per chunk for generation");
-        this.pixieVillageSize = config.getInt("Pixie Village Size", "all", 5, 1, 10000, "size of pixie villages");
-        this.pixieVillageBiomeBlacklist = config.getStringList("Blacklisted Biomes from Pixie Village Generation", "all", new String[]{"minecraft:roofed_forest", "biomesoplenty:ominous_woods", "biomesoplenty:mystic_grove"}, "Biomes that pixie villages will not be generated in (e.g. minecraft:plains or roofed_forest)");
-        this.pixieVillageBiomeBlacklistIsWhitelist = config.getBoolean("Blacklisted Biomes from Pixie Village Generation is a Whitelist", "all", true, "If true, then the blacklist will act as a whitelist.");
-        this.pixiesStealItems = config.getBoolean("Pixies Steal Items", "all", true, "True if pixies are allowed to steal from players");
-        this.jarSmallSlimes = config.getBoolean("Jar Small Slimes", "all", true, "True if tiny slimes and magma cubes can be caught in empty jars");
-        this.jarSlimeProduction = config.getBoolean("Jarred Slimes Produce Items", "all", true, "True if jarred slimes and magma cubes occasionally produce a slimeball or magma cream");
+    private void category(String name, String comment) {
+        config.setCategoryComment(name, comment);
+        config.setCategoryLanguageKey(name, LANG_PREFIX + name);
+    }
 
-        this.generateCyclopsCaves = config.getBoolean("Spawn Cyclopes Caves", "all", true, "True if cyclops caves are allowed to spawn");
-        this.spawnCyclopsCaveChance = config.getInt("Spawn Cyclops Cave Chance", "all", 60, 1, 10000, "1 out of this number chance per chunk for generation");
+    /**
+     * Moves an option from the old flat category to its new place, unless the new place already has a value.
+     * The old category is only removed once everything has been read, so one old value can seed several new options.
+     */
+    public static void migrate(Configuration config, String oldName, String category, String name) {
+        if (!config.hasCategory(LEGACY_CATEGORY) || config.hasKey(category, name)) {
+            return;
+        }
+        Property old = config.getCategory(LEGACY_CATEGORY).get(oldName);
+        if (old == null) {
+            return;
+        }
+        Property moved = old.isList() ? new Property(name, old.getStringList(), old.getType()) : new Property(name, old.getString(), old.getType());
+        config.getCategory(category).put(name, moved);
+    }
 
-        this.generateWanderingCyclops = config.getBoolean("Spawn Wandering Cyclopes", "all", true, "True if wandering cyclopes are allowed to spawn");
-        this.spawnWanderingCyclopsChance = config.getInt("Spawn Wandering Cyclops Chance", "all", 900, 1, 10000, "1 out of this number chance per chunk for generation");
+    private void track(String category, String name) {
+        propertyOrder.computeIfAbsent(category, k -> new ArrayList<>()).add(name);
+    }
 
-        this.cyclopsMaxHealth = config.getFloat("Cyclops Max Health", "all", 150, 1, 10000, "Maximum cyclops health");
-        this.cyclopesSheepSearchLength = config.getInt("Cyclopes Sheep Search Length", "all", 17, 1, 10000, "How many blocks away can cyclopes detect sheep. Note that increasing this could cause lag.");
-        this.cyclopsAttackStrength = config.getFloat("Cyclops Attack Strength", "all", 15, 1, 10000, "Cyclops attack strength");
-        this.cyclopsBiteStrength = config.getFloat("Cyclops Bite Strength", "all", 40, 1, 10000, "Amount of damage done with cyclops bite attack.");
-        this.cyclopsGriefing = config.getBoolean("Cyclops Griefing", "all", true, "Whether or not cyclops can break logs or leaves in their way");
+    private void requiresRestart(String category, String... names) {
+        for (String name : names) {
+            config.getCategory(category).get(name).setRequiresMcRestart(true);
+        }
+    }
 
-        this.sirenMaxHealth = config.getFloat("Siren Max Health", "all", 50, 1, 10000, "Maximum siren health");
-        this.generateSirenIslands = config.getBoolean("Spawn Sirens", "all", true, "True if siren islands are allowed to spawn");
-        this.sirenShader = config.getBoolean("Use Siren Shader", "all", true, "True to make the screen pink when sirens attract players");
-        this.generateSirenChance = config.getInt("Spawn Sirens Chance", "all", 300, 1, 10000, "1 out of this number chance per chunk for generation");
-        this.sirenMaxSingTime = config.getInt("Siren Max Sing Time", "all", 12000, 100, 24000, "how long(in ticks) can a siren use its sing effect on a player, without a cooldown.");
-        this.sirenTimeBetweenSongs = config.getInt("Siren Time Between Songs", "all", 2000, 100, 24000, "how long(in ticks) a siren has to wait after failing to lure in a player");
-        this.sirenFluteMobBlacklist = Arrays.asList(config.getStringList("Siren Flute Mob Blacklist", "all", new String[]{}, "IDs of mobs that the siren flute will not work on"));
+    private boolean bool(String category, String name, boolean defaultValue, String comment) {
+        migrate(config, name, category, name);
+        track(category, name);
+        return config.getBoolean(name, category, defaultValue, comment);
+    }
 
-        this.spawnHippocampus = config.getBoolean("Spawn Hippocampus", "all", true, "True if hippocampi are allowed to spawn");
-        this.hippocampusSpawnChance = config.getInt("Spawn Hippocampus Chance", "all", 70, 1, 10000, "1 out of this number chance per chunk for generation");
-        this.disableHippocampusTaming = config.getBoolean("Disable Hippocampus Taming", "all", false, "Prevents taming wild hippocampi. Existing pets keep their owners. Restart required.");
-        this.hippocampusTameItem = config.getString("Hippocampus Tame Item", "all", "minecraft:prismarine_crystals", "Hippocampus tame item; supports OreDict");
+    private int integer(String category, String name, int defaultValue, int min, int max, String comment) {
+        migrate(config, name, category, name);
+        track(category, name);
+        return config.getInt(name, category, defaultValue, min, max, comment);
+    }
 
-        this.deathWormTargetSearchLength = config.getInt("Death Worm Target Search Length", "all", 64, 1, 10000, "How many blocks away can death worms spot potential prey. Note that increasing this could cause lag");
-        this.deathWormMaxHealth = config.getFloat("Death Worm Base Health", "all", 10, 1, 10000, "Default deathworm health, this is scaled to the worm's particular size");
-        this.deathWormAttackStrength = config.getFloat("Death Worm Base Attack Strength", "all", 3, 1, 10000, "Default deathworm attack strength, this is scaled to the worm's particular size");
-        this.disableDeathWormTaming = config.getBoolean("Disable Death Worm Taming", "all", false, "Prevents taming wild death worms. Eggs still hatch into wild death worms. Existing pets keep their owners. Restart required.");
-        this.spawnDeathWorm = config.getBoolean("Spawn Death Worms", "all", true, "True if deathworms are allowed to spawn");
-        this.deathWormAttackMonsters = config.getBoolean("Death Worms Target Monsters", "all", true, "True if wild deathworms are allowed to target and attack monsters");
-        this.deathWormSpawnRate = config.getInt("Death Worm Spawn Weight", "all", 2, 1, 10000, "Deathworm spawn weight. Lower = lower chance to spawn");
-        this.deathWormSpawnCheckChance = config.getInt("Death Worm Spawn Check Chance", "all", 3, 0, 10000, "A double check to see if the game can spawn death worms. Higher number = lower chance to spawn.");
+    private float decimal(String category, String name, float defaultValue, float min, float max, String comment) {
+        migrate(config, name, category, name);
+        track(category, name);
+        return config.getFloat(name, category, defaultValue, min, max, comment);
+    }
 
-        this.cockatriceMaxHealth = config.getFloat("Cockatrice Health", "all", 40, 1, 10000, "Maximum cockatrice health");
-        this.cockatriceChickenSearchLength = config.getInt("Cockatrice chicken Search Length", "all", 32, 1, 10000, "How many blocks away can cockatrices detect chickens. Note that increasing this could cause lag.");
-        this.cockatriceEggChance = config.getInt("Cockatrice chicken Search Length", "all", 30, 1, Integer.MAX_VALUE, "1 out of this number chance per 6000 ticks for a chicken to lay a cockatrice egg.");
-        this.chickensLayRottenEggs = config.getBoolean("Chickens Lay Rotten Eggs", "all", true, "True if chickens lay rotten eggs.");
-        this.disableCockatriceTaming = config.getBoolean("Disable Cockatrice Taming", "all", false, "Prevents taming wild cockatrices. Eggs still hatch into wild cockatrices. Existing pets keep their owners. Restart required.");
-        this.spawnCockatrices = config.getBoolean("Spawn Cockatrices", "all", true, "True if cockatrices are allowed to spawn");
-        this.cockatriceSpawnRate = config.getInt("Cockatrice Spawn Weight", "all", 4, 1, 10000, "Cockatrice spawn weight. Lower = lower chance to spawn");
-        this.cockatriceSpawnCheckChance = config.getInt("Cockatrice Spawn Check Chance", "all", 0, 0, 10000, "A double check to see if the game can spawn cockatrices. Higher number = lower chance to spawn.");
+    private String string(String category, String name, String defaultValue, String comment) {
+        migrate(config, name, category, name);
+        track(category, name);
+        return config.getString(name, category, defaultValue, comment);
+    }
 
-        this.stymphalianBirdTargetSearchLength = config.getInt("Stymphalian Bird Target Search Length", "all", 64, 1, 10000, "How many blocks away can stymphalian birds spot potential prey. Note that increasing this could cause lag.");
-        this.stymphalianBirdFeatherDropChance = config.getInt("Stymphalian Bird Feather Drop Chance", "all", 25, 0, 10000, "1/this number chance for a stymphalian feather to turn into an item before despawning. Zero means never.");
-        this.stymphalianBirdFeatherAttackStength = config.getFloat("Stymphalian Bird Feather Attack Strength", "all", 1, 0, 10000, "Stymphalian bird feather attack strength.");
-        this.stymphalianBirdFlockLength = config.getInt("Stymphalian Bird Flock Length", "all", 40, 1, 10000, "How far away stymphalian birds will consider other birds to be in the same flock.");
-        this.stymphalianBirdFlightHeight = config.getInt("Max Stymphalian Bird Flight Height", "all", 80, 10, Integer.MAX_VALUE, "How high stymphalian birds can fly, in Y height.");
-        this.spawnStymphalianBirds = config.getBoolean("Spawn Stymphalian Birds", "all", true, "True if stymphalian birds are allowed to spawn");
-        this.stymphalianBirdsOreDictDrops = config.getBoolean("Stymphalian Birds drop ore dict items", "all", true, "True if stymphalian birds can drop items registered in the ore dictionary to ingotCopper, ingotBronze, nuggetCopper, nuggetBronze.");
-        this.stympahlianBirdAttackAnimals = config.getBoolean("Stymphalian Birds Target Animals", "all", false, "True if stymphalian birds are allowed to target and attack animals");
-        this.stymphalianBirdSpawnChance = config.getInt("Spawn Stymhphalian Bird Chance", "all", 100, 1, 10000, "1 out of this number chance per chunk for generation");
+    private String[] strings(String category, String name, String[] defaultValue, String comment) {
+        migrate(config, name, category, name);
+        track(category, name);
+        return config.getStringList(name, category, defaultValue, comment);
+    }
 
-        this.spawnTrolls = config.getBoolean("Spawn Trolls", "all", true, "True if trolls are allowed to spawn");
-        this.trollsDropWeapon = config.getBoolean("Trolls Drop Weapon", "all", true, "True if trolls are allowed to drop their weapon on death.");
-        this.trollSpawnRate = config.getInt("Troll Spawn Weight", "all", 60, 1, 10000, "Troll spawn weight. Lower = lower chance to spawn");
-        this.trollSpawnCheckChance = config.getInt("Troll Spawn Check Chance", "all", 1, 1, 10000, "A double check to see if the game can spawn trolls. Higher number = lower chance to spawn.");
-        this.trollMaxHealth = config.getFloat("Troll Max Health", "all", 50, 1, 10000, "Maximum troll health");
-        this.trollAttackStrength = config.getFloat("Troll Attack Strength", "all", 10, 1, 10000, "Troll attack strength");
-
-        this.generateMyrmexColonies = config.getBoolean("Spawn Myrmex", "all", true, "True if myrmex colonies are allowed to spawn");
-        this.myrmexPregnantTicks = config.getInt("Myrmex Gestation Length", "all", 2500, 1, 10000, "How many ticks it takes for a Myrmex Queen to produce an egg.");
-        this.myrmexEggTicks = config.getInt("Myrmex Hatch Length", "all", 3000, 1, 10000, "How many ticks it takes for a Myrmex Egg to hatch.");
-        this.myrmexLarvaTicks = config.getInt("Myrmex Hatch Length", "all", 35000, 1, 100000, "How many ticks it takes for a Myrmex to move from a larva to a pupa, and from a pupa to an adult.");
-        this.myrmexColonyGenChance = config.getInt("Myrmex Colony Gen Chance", "all", 150, 1, 10000, "One out of this number chance per chunk to generate a myrmex hive.");
-        this.myrmexColonySize = config.getInt("Myrmex Colony Max Size", "all", 80, 10, 10000, "How many maximum individuals a myrmex colony can have.");
-        this.myrmexBaseAttackStrength = config.getFloat("Myrmex Base Attack Strength", "all", 3, 1, 10000, "Base Myrmex(worker) attack strength");
-        this.myrmexJungleRepItems = config.getStringList("Myrmex Jungle Reputation Items", "all", new String[]{"iceandfire:myrmex_jungle_resin 5"} /*TODO*/, "How much reputation the player will receive for donating a specific item to a jungle myrmex worker");
-        this.myrmexDesertRepItems = config.getStringList("Myrmex Desert Reputation Items", "all", new String[]{"iceandfire:myrmex_desert_resin 5"} /*TODO*/, "How much reputation the player will receive for donating a specific item to a desert myrmex worker");
-
-        this.experimentalPathFinder = config.getBoolean("Experimental Dragon path Finder", "all", false, "Turning this to true simplifies the dragon's pathfinding process, making them dumber when finding a path, but better for servers with many loaded dragons.");
-
-        this.spawnAmphitheres = config.getBoolean("Spawn Amphitheres", "all", true, "True if amphitheres are allowed to spawn");
-        this.amphithereSpawnRate = config.getInt("Amphithere Spawn Weight", "all", 5, 1, 10000, "Amphithere spawn weight. Lower = lower chance to spawn");
-        this.amphithereVillagerSearchLength = config.getInt("Amphithere Villager Search Length", "all", 64, 1, 10000, "How many blocks away can ampitheres detect villagers being hurt. Note that increasing this could cause lag.");
-        this.disableAmphithereTaming = config.getBoolean("Disable Amphithere Taming", "all", false, "Prevents taming wild amphitheres. Existing pets keep their owners.");
-        this.amphithereTameTime = config.getInt("Amphithere Tame Time", "all", 400, 1, 10000, "How many ticks it takes while riding an untamed amphithere to tame it.");
-        this.amphithereFlightSpeed = config.getFloat("Amphithere Flight Speed", "all", 1.75F, 0.0F, 3.0F, "How fast amphitheres fly.");
-        this.amphithereMaxHealth = config.getFloat("Amphithere Max Health", "all", 50, 1, 10000, "Maximum amphithere health");
-        this.amphithereAttackStrength = config.getFloat("Amphithere Attack Strength", "all", 7, 1, 10000, "Amphithere attack strength");
-
-        this.spawnSeaSerpents = config.getBoolean("Spawn Sea Serpents", "all", true, "True if sea serpents are allowed to spawn");
-        this.seaSerpentSpawnChance = config.getInt("Spawn Sea Serpent Chance", "all", 200, 1, 10000, "1 out of this number chance per chunk for generation");
-        this.seaSerpentGriefing = config.getBoolean("Sea Serpent Griefing", "all", true, "Whether or not sea serpents can break weak blocks in their way");
-        this.seaSerpentBaseHealth = config.getFloat("Sea Serpent Base Health", "all", 20, 1, 10000, "Default sea serpent health, this is scaled to the sea serpent's particular size");
-        this.seaSerpentAttackStrength = config.getFloat("Sea Serpent Base Attack Strength", "all", 4, 1, 10000, "Default sea serpent attack strength, this is scaled to the sea serpent's particular size");
-
-        this.tideTridentBaseDamage = config.getFloat("Base damage for the Tide Trident", "all", 13.0F, 1, 10000, "Base damage for the Tide Trident");
-        this.tideTridentUnderwaterDamageMultiplier = config.getFloat("Tide Trident Underwater Damage Multiplier", "all", 2.0F, 1, 10000, "Damage multiplier for the Tide Trident - applied when the trident is underwater");
-
-        this.dragonsteelBaseDamage = config.getFloat("Dragonsteel Sword Base Attack Strength", "all", 25, 5, Integer.MAX_VALUE, "Default attack strength of a dragonsteel sword.");
-        this.dragonsteelBaseArmor = config.getInt("Dragonsteel Base Armor", "all", 12, 7, Integer.MAX_VALUE, "Default armor value of dragonsteel chestplate.");
-        this.dragonsteelBaseDurability = config.getInt("Dragonsteel Base Durability", "all", 8000, 1, Integer.MAX_VALUE, "Default durability value of dragonsteel sword.");
-        this.dragonsteelKnockback = config.getBoolean("Dragonsteel Knockback", "all", true, "Whether or not should dragonsteel tools knockback the target on hit");
-        this.dragonMovedWronglyFix = config.getBoolean("Dragon Moved Wrongly Error Fix", "all", false, "Enable this if your server is being bombarded with moved wrongly or moved too fast console messages. REQUIRES RESTART!");
-        this.weezerTinkers = config.getBoolean("Weezer", "all", true, "Disable this to remove easter egg with tinkers installed.");
-        this.weezerTinkersDisarmChance = config.getFloat("Easter Egg Tinkers Tool Disarm chance", "all", 0.2F, 0F, 1F, "Percentage of critical strike that will disarm with easter egg tinkers material.");
-
-        this.generateMausoleums = config.getBoolean("Generate Mausoleums", "all", true, "True if mausoleums are allowed to generate. They stay available even when Dreadlands is disabled, which keeps the dread blocks and mobs they use registered.");
-        this.generateMausoleumChance = config.getInt("Mausoleum Gen Chance", "all", 1800, 1, 10000, "One out of this number chance per chunk to generate a mausoleum.");
-        this.spawnLiches = config.getBoolean("Spawn Liches", "all", true, "True if dread liches are allowed to spawn");
-        this.lichSpawnRate = config.getInt("Lich Spawn Weight", "all", 2, 1, 10000, "Dread Lich spawn weight. Lower = lower chance to spawn");
-        this.dreadGang = config.getStringList("Dread Gang", "all", new String[0], "These entities are on the same team as dread mobs");
-
-        this.hydraMaxHealth = config.getFloat("Hydra Max Health", "all", 250, 1, 10000, "Maximum hydra health");
-        this.hydraHeartDurability = config.getInt("Hydra Heart Durability", "all", 800, 1, 100000, "Durability of the hydra heart. It loses 1 durability each time it applies regeneration.");
-        this.hydraHeartRegenSeconds = config.getInt("Hydra Heart Regeneration Duration", "all", 10, 1, 60, "Duration in seconds of the regeneration applied by the hydra heart. The level is re-evaluated each time it runs out.");
-        this.hydraHeartRegenAmplifierBelow100 = config.getInt("Hydra Heart Regeneration Amplifier (below 100% health)", "all", 0, -1, 9, "Regeneration amplifier (0 = Regeneration I) when health is under 100%. -1 disables regeneration at this health range.");
-        this.hydraHeartRegenAmplifierBelow75 = config.getInt("Hydra Heart Regeneration Amplifier (below 75% health)", "all", 1, -1, 9, "Regeneration amplifier (0 = Regeneration I) when health is under 75%. -1 disables regeneration at this health range.");
-        this.hydraHeartRegenAmplifierBelow50 = config.getInt("Hydra Heart Regeneration Amplifier (below 50% health)", "all", 2, -1, 9, "Regeneration amplifier (0 = Regeneration I) when health is under 50%. -1 disables regeneration at this health range.");
-        this.hydraHeartRegenAmplifierBelow25 = config.getInt("Hydra Heart Regeneration Amplifier (below 25% health)", "all", 3, -1, 9, "Regeneration amplifier (0 = Regeneration I) when health is under 25%. -1 disables regeneration at this health range.");
-        this.generateHydraCaves = config.getBoolean("Generate Hydra Caves", "all", true, "True if hydra caves are allowed to generate");
-        this.generateHydraChance = config.getInt("Hydra Caves Gen Chance", "all", 200, 1, 10000, "One out of this number chance per chunk to generate a hydra cave.");
-
-        this.chunkLoadSummonCrystal = config.getBoolean("Chunk Load Summon Crystal", "all", true, "True if the summon crystal can load chunks to find dragons.");
-
-        this.bloodedDragonArmorSetEffectCooldown = config.getInt("Blooded Dragon Armor Set Effect Cooldown", "all", 100, 10, 1000, "Length in required between the activation of the Blooded Dragon Armor Set Effects");
-
-        this.enableStructureLocator = config.getBoolean("Enable Structure Locator", "all", false, "Registers the Creative-only structure teleporter items and records structure locations as they generate. Requires a restart. When false, no items are registered and nothing is tracked.");
-
-        //Dreadlands
-        this.enableDreadlands = config.getBoolean("Enable Dreadlands", "all", true, "Enable dreadland dimension.");
-        this.dreadlandsVanillaSnow = config.getBoolean("Dreadlands Vanilla Snow", "all", false, "Use the normal Minecraft snow look in the Dreadlands instead of the thick dread snow. The snow also no longer fades after the Dread Queen is defeated.");
-
-        this.safeStoneIceRender = config.getBoolean("Safe Stone And Ice Rendering", "all", false, "Enable if petrified mobs or frozen (ice cube) mobs turn invisible, freeze in place or lose their textures on your graphics card. Mobs are drawn with a plain grey/blue tint instead of the stone and ice overlay textures. This is also enabled automatically for the session if a render error occurs.");
-
-        //Castle
-        this.maxDreadSpawnerEntities = config.getInt("Dread Spawner Entity Counts)", "all", 2, 1, 100, "Maximum counts of Entities can once spawned by a Dread Spawner");
-        //Ghost
-        this.ghostMaxHealth = config.getFloat("Ghost Max Health", "all", 30F, 1.0F, 10000.0F, "Maximum ghost health.");
-        this.ghostAttackStrength = config.getFloat("Ghost Attack Strength", "all", 3F, 0.0F, 10000.0F, "Maximum ghost attack strength.");
-        this.ghostSpawnFromPlayerDeaths = config.getBoolean("Player Death Spawns Ghost", "all", true, "True if allow spawn ghost when player death");
-        this.ghostSpawnChanceFromGraveyardSoil = config.getInt("Ghost Spawn Rate At Graveyard Soid", "all", 9, 1, 100, "Chance graveyard soil spawn a ghost, Higher number = more rare");
-
-        //Graveyard
-        this.generateGraveyards = config.getBoolean("Generate Graveyards", "all", true, "True if graveyards are allowed to generate");
-        this.generateGraveyardChance = config.getInt("Graveyards Generate Chance", "all", 256, 1, 10000, "One out of this number chance per chunk to generate a Graveyard.");
-
-        //Ballista
-        this.phantasmalBladeAttackSpeedModifier = config.getFloat("Phantasmal Blade Attack Speed Modifier", "all", -2.4F, -3.9F, 10.0F, "Attack speed modifier of the phantasmal blade, added to the base player attack speed of 4.0. More negative is slower (vanilla swords use -2.4).");
-        this.phantasmalBladeShotCooldown = config.getInt("Phantasmal Blade Shot Cooldown", "all", 20, 0, 1200, "Ticks between phantasmal blade shots (20 ticks = 1 second). Lower is faster.");
-        this.dragonboneArrowDamage = config.getFloat("Dragonbone Arrow Damage", "all", 10.0F, 0.5F, 100.0F, "Base damage of dragonbone arrows (vanilla arrows use 2). Multiplied by arrow speed on impact, so a fully drawn bow deals roughly 3x this. Power enchantment adds on top.");
-        this.amphithereArrowDamage = config.getFloat("Amphithere Arrow Damage", "all", 2.5F, 0.5F, 100.0F, "Base damage of amphithere arrows (vanilla arrows use 2). Multiplied by arrow speed on impact.");
-        this.hydraArrowDamage = config.getFloat("Hydra Arrow Damage", "all", 5.0F, 0.5F, 100.0F, "Base damage of hydra arrows (vanilla arrows use 2). Multiplied by arrow speed on impact.");
-        this.seaSerpentArrowDamage = config.getFloat("Sea Serpent Arrow Damage", "all", 3.0F, 0.5F, 100.0F, "Base damage of sea serpent arrows (vanilla arrows use 2). Multiplied by arrow speed on impact.");
-        this.stymphalianArrowDamage = config.getFloat("Stymphalian Arrow Damage", "all", 3.5F, 0.5F, 100.0F, "Base damage of stymphalian arrows (vanilla arrows use 2). Multiplied by arrow speed on impact.");
-        this.ballistaBaseDamage = config.getInt("Ballista Arrow Damage", "all", 10, 1, 100, "Maximum castle ballista arrow strength.");
-        this.castleBallistaFireInterval = config.getInt("Castle Ballista Fire Interval", "all", 60, 1, 1200, "Maximum ticks between castle ballista shots (20 ticks = 1 second). Lower is faster.");
-        this.finalBallistaCooldown = config.getInt("Final Ballista Cooldown", "all", 100, 1, 1200, "Ticks between final ballista shots when ridden (20 ticks = 1 second). Lower is faster.");
-
+    private int[] ints(String category, String name, int[] defaultValue, String comment) {
+        migrate(config, name, category, name);
+        track(category, name);
+        return config.get(category, name, defaultValue, comment).getIntList();
     }
 }

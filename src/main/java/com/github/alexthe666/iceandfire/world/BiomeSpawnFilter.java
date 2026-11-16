@@ -1,6 +1,7 @@
 package com.github.alexthe666.iceandfire.world;
 
 import com.github.alexthe666.iceandfire.IceAndFire;
+import com.github.alexthe666.iceandfire.IceAndFireConfig;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -12,62 +13,68 @@ import java.util.HashSet;
 import java.util.Set;
 
 public enum BiomeSpawnFilter {
-    GORGON_TEMPLE("Structures - Gorgon Temples"),
-    GRAVEYARD("Structures - Graveyards"),
-    SIREN_ISLAND("Structures - Siren Islands"),
-    CYCLOPS_CAVE("Structures - Cyclops Caves"),
-    PIXIE_VILLAGE("Structures - Pixie Villages"),
-    FIRE_DRAGON_ROOST("Structures - Fire Dragon Roosts"),
-    ICE_DRAGON_ROOST("Structures - Ice Dragon Roosts"),
-    LIGHTNING_DRAGON_ROOST("Structures - Lightning Dragon Roosts"),
-    FIRE_DRAGON_DEN("Structures - Fire Dragon Dens"),
-    ICE_DRAGON_DEN("Structures - Ice Dragon Dens"),
-    LIGHTNING_DRAGON_DEN("Structures - Lightning Dragon Dens"),
-    SNOW_VILLAGE("Structures - Snow Villages"),
-    JUNGLE_MYRMEX_HIVE("Structures - Jungle Myrmex Hives"),
-    DESERT_MYRMEX_HIVE("Structures - Desert Myrmex Hives"),
-    MAUSOLEUM("Structures - Mausoleums"),
-    HYDRA_CAVE("Structures - Hydra Caves"),
-    ANIMAL_FARM("Structures - Village Animal Farms"),
-    SCRIBER_HOUSE("Structures - Scriber Houses"),
-    DREAD_CASTLE("Structures - Dread Castle"),
-    DREAD_RUIN("Structures - Dread Ruins"),
-    WANDERING_CYCLOPS("Mobs - Wandering Cyclopes"),
-    FIRE_DRAGON_SKELETON("Mobs - Fire Dragon Skeletons"),
-    ICE_DRAGON_SKELETON("Mobs - Ice Dragon Skeletons"),
-    LIGHTNING_DRAGON_SKELETON("Mobs - Lightning Dragon Skeletons"),
-    HIPPOCAMPUS("Mobs - Hippocampi"),
-    SEA_SERPENT("Mobs - Sea Serpents"),
-    STYMPHALIAN_BIRD("Mobs - Stymphalian Birds"),
-    HIPPOGRYPH("Mobs - Hippogryphs"),
-    DEATH_WORM("Mobs - Death Worms"),
-    TROLL("Mobs - Trolls"),
-    DREAD_LICH("Mobs - Dread Liches"),
-    COCKATRICE("Mobs - Cockatrices"),
-    AMPHITHERE("Mobs - Amphitheres"),
-    DREAD_THRALL("Mobs - Dread Thralls"),
-    DREAD_GHOUL("Mobs - Dread Ghouls"),
-    DREAD_BEAST("Mobs - Dread Beasts"),
-    DREAD_SCUTTLER("Mobs - Dread Scuttlers"),
-    DREAD_KNIGHT("Mobs - Dread Knights");
+    GORGON_TEMPLE(true, "Gorgon Temples"),
+    GRAVEYARD(true, "Graveyards"),
+    SIREN_ISLAND(true, "Siren Islands"),
+    CYCLOPS_CAVE(true, "Cyclops Caves"),
+    PIXIE_VILLAGE(true, "Pixie Villages"),
+    FIRE_DRAGON_ROOST(true, "Fire Dragon Roosts"),
+    ICE_DRAGON_ROOST(true, "Ice Dragon Roosts"),
+    LIGHTNING_DRAGON_ROOST(true, "Lightning Dragon Roosts"),
+    FIRE_DRAGON_DEN(true, "Fire Dragon Dens"),
+    ICE_DRAGON_DEN(true, "Ice Dragon Dens"),
+    LIGHTNING_DRAGON_DEN(true, "Lightning Dragon Dens"),
+    SNOW_VILLAGE(true, "Snow Villages"),
+    JUNGLE_MYRMEX_HIVE(true, "Jungle Myrmex Hives"),
+    DESERT_MYRMEX_HIVE(true, "Desert Myrmex Hives"),
+    MAUSOLEUM(true, "Mausoleums"),
+    HYDRA_CAVE(true, "Hydra Caves"),
+    ANIMAL_FARM(true, "Village Animal Farms"),
+    SCRIBER_HOUSE(true, "Scriber Houses"),
+    DREAD_CASTLE(true, "Dread Castle"),
+    DREAD_RUIN(true, "Dread Ruins"),
+    WANDERING_CYCLOPS(false, "Wandering Cyclopes"),
+    FIRE_DRAGON_SKELETON(false, "Fire Dragon Skeletons"),
+    ICE_DRAGON_SKELETON(false, "Ice Dragon Skeletons"),
+    LIGHTNING_DRAGON_SKELETON(false, "Lightning Dragon Skeletons"),
+    HIPPOCAMPUS(false, "Hippocampi"),
+    SEA_SERPENT(false, "Sea Serpents"),
+    STYMPHALIAN_BIRD(false, "Stymphalian Birds"),
+    HIPPOGRYPH(false, "Hippogryphs"),
+    DEATH_WORM(false, "Death Worms"),
+    TROLL(false, "Trolls"),
+    DREAD_LICH(false, "Dread Liches"),
+    COCKATRICE(false, "Cockatrices"),
+    AMPHITHERE(false, "Amphitheres"),
+    DREAD_THRALL(false, "Dread Thralls"),
+    DREAD_GHOUL(false, "Dread Ghouls"),
+    DREAD_BEAST(false, "Dread Beasts"),
+    DREAD_SCUTTLER(false, "Dread Scuttlers"),
+    DREAD_KNIGHT(false, "Dread Knights");
 
+    private final boolean structure;
     private final String configKey;
     // A null whitelist uses the original biome rules.
     private volatile Set<ResourceLocation> whitelist;
     private volatile Set<ResourceLocation> blacklist = Collections.emptySet();
 
-    BiomeSpawnFilter(String configKey) {
+    BiomeSpawnFilter(boolean structure, String configKey) {
+        this.structure = structure;
         this.configKey = configKey;
     }
 
     public static void load(Configuration config) {
         for (BiomeSpawnFilter filter : values()) {
-            String whitelistKey = filter.configKey + " Biome Whitelist";
-            String blacklistKey = filter.configKey + " Biome Blacklist";
-            String[] allowed = config.get("all", whitelistKey, new String[0],
+            String category = filter.structure ? IceAndFireConfig.STRUCTURE_BIOME_FILTERS : IceAndFireConfig.MOB_BIOME_FILTERS;
+            String legacyPrefix = (filter.structure ? "Structures - " : "Mobs - ") + filter.configKey;
+            String whitelistKey = filter.configKey + " Whitelist";
+            String blacklistKey = filter.configKey + " Blacklist";
+            IceAndFireConfig.migrate(config, legacyPrefix + " Biome Whitelist", category, whitelistKey);
+            IceAndFireConfig.migrate(config, legacyPrefix + " Biome Blacklist", category, blacklistKey);
+            String[] allowed = config.get(category, whitelistKey, new String[0],
                     "A non-empty list replaces the default biome rules. Use biome IDs such as minecraft:plains.")
                     .setRequiresMcRestart(true).getStringList();
-            String[] denied = config.get("all", blacklistKey, new String[0],
+            String[] denied = config.get(category, blacklistKey, new String[0],
                     "Biome IDs to exclude, even if they appear in the whitelist.")
                     .setRequiresMcRestart(true).getStringList();
             filter.whitelist = allowed.length == 0 ? null : readBiomes(allowed, whitelistKey);
