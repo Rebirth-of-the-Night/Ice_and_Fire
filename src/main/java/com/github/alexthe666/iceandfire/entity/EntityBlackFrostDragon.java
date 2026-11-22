@@ -20,6 +20,8 @@ import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
 import net.minecraft.server.management.PreYggdrasilConverter;
+import net.minecraft.util.DamageSource;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.World;
@@ -51,6 +53,45 @@ public class EntityBlackFrostDragon extends EntityIceDragon implements IDreadMob
         if(queen != null && queen.getAttackTarget() != null){
             this.setAttackTarget(queen.getAttackTarget());
         }
+    }
+
+    @Override
+    protected float updateDistance(float yawOffset, float distance) {
+        float result = super.updateDistance(yawOffset, distance);
+        // Vanilla stops turning the body after the head while a mob rides, so the neck twists without limit
+        if (this.getRidingQueen() != null) {
+            float headOffset = MathHelper.wrapDegrees(this.rotationYawHead - this.renderYawOffset);
+            if (headOffset > 75.0F) {
+                this.renderYawOffset = this.rotationYawHead - 75.0F;
+            } else if (headOffset < -75.0F) {
+                this.renderYawOffset = this.rotationYawHead + 75.0F;
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public void setAttackTarget(@Nullable EntityLivingBase target) {
+        if (target instanceof IDreadMob || target == this) {
+            return;
+        }
+        super.setAttackTarget(target);
+    }
+
+    @Override
+    public void setRevengeTarget(@Nullable EntityLivingBase target) {
+        if (target instanceof IDreadMob) {
+            return;
+        }
+        super.setRevengeTarget(target);
+    }
+
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (source.getTrueSource() instanceof IDreadMob || source.getImmediateSource() instanceof IDreadMob) {
+            return false;
+        }
+        return super.attackEntityFrom(source, amount);
     }
     @Override
     protected void initEntityAI() {

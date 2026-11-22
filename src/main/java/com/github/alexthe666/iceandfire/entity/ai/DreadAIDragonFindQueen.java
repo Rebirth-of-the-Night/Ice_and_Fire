@@ -59,6 +59,7 @@ public class DreadAIDragonFindQueen extends EntityAIBase {
 
         if (this.dragon.getDistanceSq(this.queen) < 0.66D * dragon.getRenderSize()) {
             this.dragon.getNavigator().clearPath();
+            this.dragon.setCommanderId(this.queen.getUniqueID());
             this.queen.startRiding(dragon);
         }
     }

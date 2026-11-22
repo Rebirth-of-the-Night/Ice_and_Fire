@@ -114,7 +114,8 @@ public abstract class DragonTabulaModelAnimator<T extends EntityDragonBase> exte
             model.bob(model.getCube("armR1"), speed_idle, -degree_idle * 1.3F, false, ageInTicks, 1);
             model.bob(model.getCube("armL1"), speed_idle, -degree_idle * 1.3F, false, ageInTicks, 1);
             if (entity.getAnimation() != EntityDragonBase.ANIMATION_SHAKEPREY || entity.getAnimation() != EntityDragonBase.ANIMATION_ROAR) {
-                model.faceTarget(rotationYaw, rotationPitch, 4, neckParts);
+                // Head and body yaw can sit a full turn apart, which would twist the neck around itself
+                model.faceTarget(MathHelper.wrapDegrees(rotationYaw), rotationPitch, 4, neckParts);
             }
             if (entity.isActuallyBreathingFire()) {
                 float speed_shake = 0.7F;

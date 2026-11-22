@@ -36,7 +36,7 @@ public class ReversedBuffer {
     public void calculateChainSwingBuffer(float maxAngle, int bufferTime, float angleDecrement, float divisor, EntityLivingBase entity) {
         this.prevYawVariation = this.yawVariation;
         if (entity.renderYawOffset != entity.prevRenderYawOffset && MathHelper.abs(this.yawVariation) < maxAngle) {
-            this.yawVariation += (entity.prevRenderYawOffset - entity.renderYawOffset) / divisor;
+            this.yawVariation += MathHelper.wrapDegrees(entity.prevRenderYawOffset - entity.renderYawOffset) / divisor;
         }
         if (this.yawVariation > 0.7F * angleDecrement) {
             if (this.yawTimer > bufferTime) {

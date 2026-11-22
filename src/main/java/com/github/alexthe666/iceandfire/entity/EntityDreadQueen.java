@@ -145,6 +145,43 @@ public class EntityDreadQueen extends EntityDreadMob implements IAnimatedEntity,
 
     }
 
+    private boolean isRidingBlackFrost() {
+        return this.getRidingEntity() instanceof EntityBlackFrostDragon;
+    }
+
+    @Override
+    public boolean isEntityInsideOpaqueBlock() {
+        // Seated on the dragon's neck, the queen's head often ends up inside the blocks the dragon pushes through
+        return !this.isRidingBlackFrost() && super.isEntityInsideOpaqueBlock();
+    }
+
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (this.isRidingBlackFrost() && (source == DamageSource.IN_WALL || source == DamageSource.CRAMMING)) {
+            return false;
+        }
+        if (source.getTrueSource() instanceof IDreadMob || source.getImmediateSource() instanceof IDreadMob) {
+            return false;
+        }
+        return super.attackEntityFrom(source, amount);
+    }
+
+    @Override
+    public void setAttackTarget(@Nullable EntityLivingBase target) {
+        if (target instanceof IDreadMob) {
+            return;
+        }
+        super.setAttackTarget(target);
+    }
+
+    @Override
+    public void setRevengeTarget(@Nullable EntityLivingBase target) {
+        if (target instanceof IDreadMob) {
+            return;
+        }
+        super.setRevengeTarget(target);
+    }
+
     @Override
     public boolean isNoDespawnRequired() {
         return true;
