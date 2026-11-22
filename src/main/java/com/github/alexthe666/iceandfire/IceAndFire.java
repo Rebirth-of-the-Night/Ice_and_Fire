@@ -104,7 +104,7 @@ public class IceAndFire {
         TAB_ITEMS = new CreativeTab(MODID + "_items");
         TAB_BLOCKS = new CreativeTab(MODID + "_blocks");
         IafEntityRegistry.init();
-        if (IceAndFire.CONFIG.enableDreadlands)
+        if (IceAndFire.CONFIG.isDreadlandsDimensionEnabled())
             IafWorldRegistry.init();
         MinecraftForge.EVENT_BUS.register(PROXY);
         if (CONFIG.logStartupVerse) {

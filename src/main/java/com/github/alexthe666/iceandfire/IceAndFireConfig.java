@@ -14,6 +14,7 @@ import java.util.Map;
 
 public class IceAndFireConfig {
     public boolean enableDreadlands = true;
+    public boolean enableDreadlandsDimension = true;
     public boolean dreadlandsVanillaSnow = false;
     public boolean safeStoneIceRender = false;
     public boolean enableStructureLocator = false;
@@ -574,8 +575,10 @@ public class IceAndFireConfig {
         BiomeSpawnFilter.load(config);
 
         // Dreadlands
-        this.enableDreadlands = bool(DREADLANDS, "Enable Dreadlands", true, "Enable dreadland dimension.");
+        this.enableDreadlands = bool(DREADLANDS, "Enable Dreadlands", true, "Enable all Dreadlands content: dread blocks, items, mobs and recipes. Turning this off also turns off the Dreadlands dimension.");
         requiresRestart(DREADLANDS, "Enable Dreadlands");
+        this.enableDreadlandsDimension = bool(DREADLANDS, "Enable Dreadlands Dimension", true, "Register the Dreadlands dimension. If false, the dread content stays available but the dimension is not registered, dread portals do nothing and mausoleums generate without a portal. Has no effect when Enable Dreadlands is false.");
+        requiresRestart(DREADLANDS, "Enable Dreadlands Dimension");
         this.dreadlandsVanillaSnow = bool(DREADLANDS, "Dreadlands Vanilla Snow", false, "Use the normal Minecraft snow look in the Dreadlands instead of the thick dread snow. The snow also no longer fades after the Dread Queen is defeated.");
         this.ballistaBaseDamage = integer(DREADLANDS, "Ballista Arrow Damage", 10, 1, 100, "Maximum castle ballista arrow strength.");
         this.castleBallistaFireInterval = integer(DREADLANDS, "Castle Ballista Fire Interval", 60, 1, 1200, "Maximum ticks between castle ballista shots (20 ticks = 1 second). Lower is faster.");
@@ -739,5 +742,10 @@ public class IceAndFireConfig {
         migrate(config, name, category, name);
         track(category, name);
         return config.get(category, name, defaultValue, comment).getIntList();
+    }
+
+    /** True if the Dreadlands dimension is registered. It needs the Dreadlands content as well as its own toggle. */
+    public boolean isDreadlandsDimensionEnabled() {
+        return enableDreadlands && enableDreadlandsDimension;
     }
 }

@@ -32,7 +32,7 @@ public enum LocatableStructure {
             && types.contains(Type.HOT) && types.contains(Type.DRY) && types.contains(Type.SANDY)),
     MAUSOLEUM(c -> c.generateMausoleums, LocatableStructure::isColdAndSnowy),
     HYDRA_CAVE(c -> c.generateHydraCaves, (biome, types) -> types.contains(Type.SWAMP)),
-    DREAD_RUIN(c -> c.enableDreadlands, (biome, types) -> true);
+    DREAD_RUIN(IceAndFireConfig::isDreadlandsDimensionEnabled, (biome, types) -> true);
 
     private static final Set<ResourceLocation> PIXIE_VILLAGE_BIOMES = Arrays.stream(BiomeSpawnFilter.DEFAULT_PIXIE_VILLAGE_BIOMES)
             .map(ResourceLocation::new).collect(Collectors.toSet());

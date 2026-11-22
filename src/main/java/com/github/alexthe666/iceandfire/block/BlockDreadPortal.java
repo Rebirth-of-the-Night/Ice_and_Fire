@@ -50,7 +50,7 @@ public class BlockDreadPortal extends BlockContainer implements IDreadBlock {
 
     @Override
     public void onEntityCollision(World world, BlockPos pos, IBlockState state, Entity entity) {
-        if(!IceAndFire.CONFIG.enableDreadlands)
+        if(!IceAndFire.CONFIG.isDreadlandsDimensionEnabled())
             return;
 
         if(entity.dimension != IceAndFire.CONFIG.dreadlandsDimensionId){

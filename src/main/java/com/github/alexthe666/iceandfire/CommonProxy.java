@@ -271,10 +271,10 @@ public class CommonProxy {
     @SubscribeEvent
     public static void registerBiomes(RegistryEvent.Register<Biome> event) {
         event.getRegistry().register(IafWorldRegistry.GLACIER_BIOME);
-        if (IceAndFire.CONFIG.enableDreadlands)
+        if (IceAndFire.CONFIG.isDreadlandsDimensionEnabled())
             event.getRegistry().register(IafWorldRegistry.DREADLANDS_BIOME);
         BiomeDictionary.addTypes(IafWorldRegistry.GLACIER_BIOME, BiomeDictionary.Type.SNOWY, BiomeDictionary.Type.COLD, BiomeDictionary.Type.SPARSE, BiomeDictionary.Type.DEAD, BiomeDictionary.Type.WASTELAND);
-        if (IceAndFire.CONFIG.enableDreadlands)
+        if (IceAndFire.CONFIG.isDreadlandsDimensionEnabled())
             BiomeDictionary.addTypes(IafWorldRegistry.DREADLANDS_BIOME, BiomeDictionary.Type.SNOWY, BiomeDictionary.Type.COLD, BiomeDictionary.Type.SPOOKY, BiomeDictionary.Type.DEAD, BiomeDictionary.Type.WASTELAND);
 
         if (IceAndFire.CONFIG.spawnGlaciers) {

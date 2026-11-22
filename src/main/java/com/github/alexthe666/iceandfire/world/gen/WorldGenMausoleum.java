@@ -66,7 +66,7 @@ public class WorldGenMausoleum extends WorldGenerator {
     public boolean generate(World world, Random rand, BlockPos position) {
         position = position.add(rand.nextInt(8) - 4, 0, rand.nextInt(8) - 4);
         Template template = world.getSaveHandler().getStructureTemplateManager().getTemplate(world.getMinecraftServer(),
-                IceAndFire.CONFIG.enableDreadlands ? STRUCTURE : STRUCTURE_OLD);
+                IceAndFire.CONFIG.isDreadlandsDimensionEnabled() ? STRUCTURE : STRUCTURE_OLD);
         if (template == null) {
             return false;
         }
