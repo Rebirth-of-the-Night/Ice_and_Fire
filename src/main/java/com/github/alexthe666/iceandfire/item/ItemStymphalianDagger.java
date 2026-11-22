@@ -5,11 +5,13 @@ import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.util.ITooltipFlag;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemSword;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 
 import javax.annotation.Nullable;
@@ -27,8 +29,8 @@ public class ItemStymphalianDagger extends ItemSword {
     public Multimap<String, AttributeModifier> getItemAttributeModifiers(EntityEquipmentSlot equipmentSlot) {
         Multimap<String, AttributeModifier> multimap = HashMultimap.create();
         if (equipmentSlot == EntityEquipmentSlot.MAINHAND) {
-            multimap.put(SharedMonsterAttributes.ATTACK_DAMAGE.getName(), new AttributeModifier(ATTACK_DAMAGE_MODIFIER, "Weapon modifier", 5D, 0));
-            multimap.put(SharedMonsterAttributes.ATTACK_SPEED.getName(), new AttributeModifier(ATTACK_SPEED_MODIFIER, "Weapon modifier", -1D, 0));
+            multimap.put(SharedMonsterAttributes.ATTACK_DAMAGE.getName(), new AttributeModifier(ATTACK_DAMAGE_MODIFIER, "Weapon modifier", IceAndFire.CONFIG.stymphalianDaggerAttackDamage - 1.0D, 0));
+            multimap.put(SharedMonsterAttributes.ATTACK_SPEED.getName(), new AttributeModifier(ATTACK_SPEED_MODIFIER, "Weapon modifier", IceAndFire.CONFIG.stymphalianDaggerAttackSpeed - 4.0D, 0));
         }
         return multimap;
     }
@@ -37,5 +39,22 @@ public class ItemStymphalianDagger extends ItemSword {
     public void addInformation(ItemStack stack, @Nullable World worldIn, List<String> tooltip, ITooltipFlag flagIn) {
         tooltip.add(I18n.format("item.iceandfire.legendary_weapon.desc"));
         tooltip.add(I18n.format("item.iceandfire.stymphalian_bird_dagger.desc_0"));
+        if (IceAndFire.CONFIG.stymphalianDaggerBackstabMultiplier > 1.0D) {
+            tooltip.add(I18n.format("item.iceandfire.stymphalian_bird_dagger.desc_1", ItemStack.DECIMALFORMAT.format(IceAndFire.CONFIG.stymphalianDaggerBackstabMultiplier)));
+        }
+    }
+
+    /** True when the attacker is behind the target, within 60 degrees of the target's back. */
+    public static boolean isBackstab(EntityLivingBase attacker, EntityLivingBase target) {
+        double dx = attacker.posX - target.posX;
+        double dz = attacker.posZ - target.posZ;
+        double length = Math.sqrt(dx * dx + dz * dz);
+        if (length < 1.0E-4D) {
+            return false;
+        }
+        float yaw = target.renderYawOffset * 0.017453292F;
+        double facingX = -MathHelper.sin(yaw);
+        double facingZ = MathHelper.cos(yaw);
+        return (dx * facingX + dz * facingZ) / length < -0.5D;
     }
 }

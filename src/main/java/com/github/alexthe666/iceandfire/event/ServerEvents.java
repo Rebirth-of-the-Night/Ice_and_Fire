@@ -738,6 +738,10 @@ public class ServerEvents {
                         break;
                 }
             }
+            if (weapon instanceof ItemStymphalianDagger && IceAndFire.CONFIG.stymphalianDaggerBackstabMultiplier > 1.0D
+                    && ItemStymphalianDagger.isBackstab(attacker, target)) {
+                event.setAmount(event.getAmount() * (float) IceAndFire.CONFIG.stymphalianDaggerBackstabMultiplier);
+            }
             if (weapon instanceof ItemAlchemySword) {
                 switch (((ItemAlchemySword) weapon).toolID) {
                     case 0:

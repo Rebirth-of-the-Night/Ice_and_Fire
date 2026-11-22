@@ -219,6 +219,9 @@ public class IceAndFireConfig {
     public double stymphalianArrowDamage = 3.5D;
     public double phantasmalBladeAttackSpeedModifier = -2.4D;
     public int phantasmalBladeShotCooldown = 20;
+    public double stymphalianDaggerAttackDamage = 3.25D;
+    public double stymphalianDaggerAttackSpeed = 2.5D;
+    public double stymphalianDaggerBackstabMultiplier = 1.5D;
     public int castleBallistaFireInterval = 60;
     public int finalBallistaCooldown = 100;
     public int maxDreadSpawnerEntities = 2;
@@ -505,6 +508,9 @@ public class IceAndFireConfig {
         this.tideTridentUnderwaterDamageMultiplier = decimal(WEAPONS, "Tide Trident Underwater Damage Multiplier", 2.0F, 1, 10000, "Damage multiplier for the Tide Trident - applied when the trident is underwater");
         this.phantasmalBladeAttackSpeedModifier = decimal(WEAPONS, "Phantasmal Blade Attack Speed Modifier", -2.4F, -3.9F, 10.0F, "Attack speed modifier of the phantasmal blade, added to the base player attack speed of 4.0. More negative is slower (vanilla swords use -2.4).");
         this.phantasmalBladeShotCooldown = integer(WEAPONS, "Phantasmal Blade Shot Cooldown", 20, 0, 1200, "Ticks between phantasmal blade shots (20 ticks = 1 second). Lower is faster.");
+        this.stymphalianDaggerAttackDamage = decimal(WEAPONS, "Stymphalian Dagger Attack Damage", 3.25F, 1.0F, 10000.0F, "Total attack damage of the stymphalian bird dagger, as shown on its tooltip (includes the base player damage of 1).");
+        this.stymphalianDaggerAttackSpeed = decimal(WEAPONS, "Stymphalian Dagger Attack Speed", 2.5F, 0.1F, 100.0F, "Total attack speed of the stymphalian bird dagger, as shown on its tooltip (vanilla swords have 1.6).");
+        this.stymphalianDaggerBackstabMultiplier = decimal(WEAPONS, "Stymphalian Dagger Backstab Multiplier", 1.5F, 1.0F, 100.0F, "Damage multiplier when the stymphalian bird dagger hits a mob from behind. 1 disables the backstab bonus.");
 
         // Items - Arrows
         this.dragonboneArrowDamage = decimal(ARROWS, "Dragonbone Arrow Damage", 10.0F, 0.5F, 100.0F, "Base damage of dragonbone arrows (vanilla arrows use 2). Multiplied by arrow speed on impact, so a fully drawn bow deals roughly 3x this. Power enchantment adds on top.");
