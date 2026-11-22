@@ -2,23 +2,24 @@ package com.github.alexthe666.iceandfire.world;
 
 import com.github.alexthe666.iceandfire.IceAndFire;
 import com.github.alexthe666.iceandfire.IceAndFireConfig;
-import com.github.alexthe666.iceandfire.util.IceAndFireCoreUtils;
 import net.minecraft.init.Biomes;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.biome.Biome;
 import net.minecraftforge.common.BiomeDictionary.Type;
 
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 public enum LocatableStructure {
     GORGON_TEMPLE(c -> c.spawnGorgons, (biome, types) -> types.contains(Type.BEACH)),
     GRAVEYARD(c -> c.generateGraveyards, (biome, types) -> types.contains(Type.PLAINS)),
     SIREN_ISLAND(c -> c.generateSirenIslands, (biome, types) -> types.contains(Type.OCEAN) && !types.contains(Type.COLD)),
     CYCLOPS_CAVE(c -> c.generateCyclopsCaves, (biome, types) -> types.contains(Type.BEACH)),
-    PIXIE_VILLAGE(c -> c.spawnPixies, (biome, types) -> allowsLegacyPixieBiome(biome)),
+    PIXIE_VILLAGE(c -> c.spawnPixies, (biome, types) -> isPixieVillageBiome(biome)),
     FIRE_DRAGON_ROOST(c -> c.generateDragonRoosts, (biome, types) -> isFireDragonBiome(biome, types) && biome != Biomes.ICE_PLAINS),
     ICE_DRAGON_ROOST(c -> c.generateDragonRoosts, LocatableStructure::isColdAndSnowy),
     LIGHTNING_DRAGON_ROOST(c -> c.generateDragonRoosts, LocatableStructure::isLightningDragonBiome),
@@ -32,6 +33,9 @@ public enum LocatableStructure {
     MAUSOLEUM(c -> c.generateMausoleums, LocatableStructure::isColdAndSnowy),
     HYDRA_CAVE(c -> c.generateHydraCaves, (biome, types) -> types.contains(Type.SWAMP)),
     DREAD_RUIN(c -> c.enableDreadlands, (biome, types) -> true);
+
+    private static final Set<ResourceLocation> PIXIE_VILLAGE_BIOMES = Arrays.stream(BiomeSpawnFilter.DEFAULT_PIXIE_VILLAGE_BIOMES)
+            .map(ResourceLocation::new).collect(Collectors.toSet());
 
     private final Predicate<IceAndFireConfig> enabled;
     private final BiPredicate<Biome, Set<Type>> defaultBiome;
@@ -69,9 +73,7 @@ public enum LocatableStructure {
                 && !types.contains(Type.OCEAN) && !types.contains(Type.RIVER) && !types.contains(Type.SAVANNA);
     }
 
-    private static boolean allowsLegacyPixieBiome(Biome biome) {
-        ResourceLocation biomeId = biome.getRegistryName();
-        return biomeId != null && IceAndFireCoreUtils.blackOrWhitelistCheck(IceAndFire.CONFIG.pixieVillageBiomeBlacklist,
-                IceAndFire.CONFIG.pixieVillageBiomeBlacklistIsWhitelist, biomeId);
+    private static boolean isPixieVillageBiome(Biome biome) {
+        return PIXIE_VILLAGE_BIOMES.contains(biome.getRegistryName());
     }
 }

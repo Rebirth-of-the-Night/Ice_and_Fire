@@ -52,6 +52,12 @@ public enum BiomeSpawnFilter {
     DREAD_SCUTTLER(false, "Dread Scuttlers"),
     DREAD_KNIGHT(false, "Dread Knights");
 
+    /** A whitelist entry that matches every biome, so a blacklist alone can narrow the default rules away. */
+    public static final String ANY_BIOME = "*";
+    private static final ResourceLocation ANY = new ResourceLocation(ANY_BIOME);
+    /** Where pixie villages generate when their whitelist is empty. */
+    public static final String[] DEFAULT_PIXIE_VILLAGE_BIOMES = {"minecraft:roofed_forest", "biomesoplenty:ominous_woods", "biomesoplenty:mystic_grove"};
+
     private final boolean structure;
     private final String configKey;
     // A null whitelist uses the original biome rules.
@@ -67,12 +73,12 @@ public enum BiomeSpawnFilter {
         for (BiomeSpawnFilter filter : values()) {
             String category = filter.structure ? IceAndFireConfig.STRUCTURE_BIOME_FILTERS : IceAndFireConfig.MOB_BIOME_FILTERS;
             String legacyPrefix = (filter.structure ? "Structures - " : "Mobs - ") + filter.configKey;
-            String whitelistKey = filter.configKey + " Whitelist";
-            String blacklistKey = filter.configKey + " Blacklist";
+            String whitelistKey = filter.whitelistKey();
+            String blacklistKey = filter.blacklistKey();
             IceAndFireConfig.migrate(config, legacyPrefix + " Biome Whitelist", category, whitelistKey);
             IceAndFireConfig.migrate(config, legacyPrefix + " Biome Blacklist", category, blacklistKey);
             String[] allowed = config.get(category, whitelistKey, new String[0],
-                    "A non-empty list replaces the default biome rules. Use biome IDs such as minecraft:plains.")
+                    "A non-empty list replaces the default biome rules. Use biome IDs such as minecraft:plains, or * for every biome.")
                     .setRequiresMcRestart(true).getStringList();
             String[] denied = config.get(category, blacklistKey, new String[0],
                     "Biome IDs to exclude, even if they appear in the whitelist.")
@@ -82,10 +88,22 @@ public enum BiomeSpawnFilter {
         }
     }
 
+    public String whitelistKey() {
+        return configKey + " Whitelist";
+    }
+
+    public String blacklistKey() {
+        return configKey + " Blacklist";
+    }
+
     private static Set<ResourceLocation> readBiomes(String[] entries, String key) {
         Set<ResourceLocation> biomes = new HashSet<>();
         for (String entry : entries) {
             String id = entry.trim();
+            if (id.equals(ANY_BIOME)) {
+                biomes.add(ANY);
+                continue;
+            }
             if (!id.matches("(?i)(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+")) {
                 IceAndFire.logger.warn("Invalid biome ID '{}' in '{}'", entry, key);
                 continue;
@@ -98,7 +116,7 @@ public enum BiomeSpawnFilter {
     public boolean allows(Biome biome, boolean allowedByDefault) {
         ResourceLocation id = biome.getRegistryName();
         Set<ResourceLocation> allowed = whitelist;
-        return !blacklist.contains(id) && (allowed == null ? allowedByDefault : allowed.contains(id));
+        return !blacklist.contains(id) && (allowed == null ? allowedByDefault : allowed.contains(ANY) || allowed.contains(id));
     }
 
     public boolean allowsConfigured(World world, BlockPos pos) {

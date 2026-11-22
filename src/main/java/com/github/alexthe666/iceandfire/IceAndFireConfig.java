@@ -1,11 +1,13 @@
 package com.github.alexthe666.iceandfire;
 
 import com.github.alexthe666.iceandfire.world.BiomeSpawnFilter;
+import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.common.config.Property;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -98,8 +100,6 @@ public class IceAndFireConfig {
     public boolean spawnPixies = true;
     public int spawnPixiesChance = 60;
     public int pixieVillageSize = 5;
-    public String[] pixieVillageBiomeBlacklist = {};
-    public boolean pixieVillageBiomeBlacklistIsWhitelist = false;
     public boolean pixiesStealItems = true;
     public boolean jarSmallSlimes = true;
     public boolean jarSlimeProduction = true;
@@ -564,14 +564,13 @@ public class IceAndFireConfig {
         this.spawnPixies = bool(STRUCTURES, "Spawn Pixies", true, "True if pixie villages are allowed to spawn");
         this.spawnPixiesChance = integer(STRUCTURES, "Spawn Pixies Chance", 60, 1, 10000, "1 out of this number chance per chunk for generation");
         this.pixieVillageSize = integer(STRUCTURES, "Pixie Village Size", 5, 1, 10000, "size of pixie villages");
-        this.pixieVillageBiomeBlacklist = strings(STRUCTURES, "Blacklisted Biomes from Pixie Village Generation", new String[]{"minecraft:roofed_forest", "biomesoplenty:ominous_woods", "biomesoplenty:mystic_grove"}, "Biomes that pixie villages will not be generated in (e.g. minecraft:plains or roofed_forest)");
-        this.pixieVillageBiomeBlacklistIsWhitelist = bool(STRUCTURES, "Blacklisted Biomes from Pixie Village Generation is a Whitelist", true, "If true, then the blacklist will act as a whitelist.");
         this.generateSirenIslands = bool(STRUCTURES, "Spawn Sirens", true, "True if siren islands are allowed to spawn");
         this.generateSirenChance = integer(STRUCTURES, "Spawn Sirens Chance", 300, 1, 10000, "1 out of this number chance per chunk for generation");
         this.generateSnowVillages = bool(STRUCTURES, "Generate Snow Villages", true, "Whether to generate snow villages or not");
         this.generateSnowVillageChance = integer(STRUCTURES, "Generate Snow Village Chance", 100, 1, 10000, "1 out of this number chance per chunk for generation");
 
         // Biome Filters
+        migratePixieVillageBiomes();
         BiomeSpawnFilter.load(config);
 
         // Dreadlands
@@ -658,6 +657,42 @@ public class IceAndFireConfig {
         }
         Property moved = old.isList() ? new Property(name, old.getStringList(), old.getType()) : new Property(name, old.getString(), old.getType());
         config.getCategory(category).put(name, moved);
+    }
+
+    /**
+     * Pixie villages used to have their own biome list with a whitelist toggle. It now lives in the
+     * Pixie Villages biome filter. Configs from before and after the category split both carry the old keys.
+     */
+    private void migratePixieVillageBiomes() {
+        String listKey = "Blacklisted Biomes from Pixie Village Generation";
+        String toggleKey = listKey + " is a Whitelist";
+        for (String category : new String[]{LEGACY_CATEGORY, STRUCTURES}) {
+            if (!config.hasCategory(category) || !config.hasKey(category, listKey)) {
+                continue;
+            }
+            ConfigCategory old = config.getCategory(category);
+            String[] biomes = old.get(listKey).getStringList();
+            boolean isWhitelist = !old.containsKey(toggleKey) || old.get(toggleKey).getBoolean();
+            if (isWhitelist) {
+                // The default list matches the default rule, so only a changed list needs a whitelist.
+                if (biomes.length > 0 && !new HashSet<>(Arrays.asList(biomes)).equals(new HashSet<>(Arrays.asList(BiomeSpawnFilter.DEFAULT_PIXIE_VILLAGE_BIOMES)))) {
+                    seedBiomeList(BiomeSpawnFilter.PIXIE_VILLAGE.whitelistKey(), biomes);
+                }
+            } else {
+                seedBiomeList(BiomeSpawnFilter.PIXIE_VILLAGE.whitelistKey(), new String[]{BiomeSpawnFilter.ANY_BIOME});
+                seedBiomeList(BiomeSpawnFilter.PIXIE_VILLAGE.blacklistKey(), biomes);
+            }
+            if (!category.equals(LEGACY_CATEGORY)) {
+                old.remove(listKey);
+                old.remove(toggleKey);
+            }
+        }
+    }
+
+    private void seedBiomeList(String name, String[] biomes) {
+        if (!config.hasKey(STRUCTURE_BIOME_FILTERS, name)) {
+            config.getCategory(STRUCTURE_BIOME_FILTERS).put(name, new Property(name, biomes, Property.Type.STRING));
+        }
     }
 
     private void track(String category, String name) {
