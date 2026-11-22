@@ -996,14 +996,12 @@ public class ServerEvents {
                     if (living.isRiding()) {
                         living.dismountRidingEntity();
                     }
-                    // Disabled AI skips vanilla travel, including its gravity step.
-                    boolean wasNoClip = living.noClip;
-                    living.noClip = false;
-                    living.motionY = (living.motionY - 0.08D) * 0.98D;
-                    try {
-                        living.move(MoverType.SELF, 0.0D, living.motionY, 0.0D);
-                    } finally {
-                        living.noClip = wasNoClip;
+                    if (living instanceof EntityBat) {
+                        // A hanging bat snaps itself back to its ceiling block every tick.
+                        ((EntityBat) living).setIsBatHanging(false);
+                    }
+                    if (applyStatueGravity(living, properties, stonePlayer)) {
+                        return;
                     }
                 }
                 living.swingProgress = 0;
@@ -1084,6 +1082,65 @@ public class ServerEvents {
         } else if (event.getEntityLiving().getHeldItemOffhand().getItem() instanceof ItemHydraHeart) {
             ItemHydraHeart.applyRegeneration(event.getEntityLiving().getHeldItemOffhand(), event.getEntityLiving());
         }
+    }
+
+    private static final double STATUE_SHATTER_FALL = 4.0D;
+
+    /**
+     * Disabled AI skips vanilla travel, including its gravity step, so statues fall here instead.
+     * Returns true when the statue shattered on landing.
+     */
+    private boolean applyStatueGravity(EntityLiving living, StoneEntityProperties properties, boolean stonePlayer) {
+        double velocity = properties != null ? properties.fallVelocity : living.motionY;
+        velocity = (velocity - 0.08D) * 0.98D;
+        double startY = living.posY;
+        boolean wasNoClip = living.noClip;
+        living.noClip = false;
+        // Fall damage could kill the statue, so only the shatter check below counts the drop.
+        living.fallDistance = 0.0F;
+        try {
+            living.move(MoverType.SELF, 0.0D, velocity, 0.0D);
+        } finally {
+            living.noClip = wasNoClip;
+        }
+        living.fallDistance = 0.0F;
+        if (living.collidedVertically) {
+            velocity = 0.0D;
+        }
+        if (properties == null) {
+            living.motionY = velocity;
+            return false;
+        }
+        properties.fallVelocity = velocity;
+        living.motionY = 0.0D;
+        if (!living.onGround) {
+            properties.fallenBlocks += Math.max(0.0D, startY - living.posY);
+            return false;
+        }
+        double fallen = properties.fallenBlocks;
+        properties.fallenBlocks = 0.0D;
+        if (stonePlayer || fallen < STATUE_SHATTER_FALL || !canStatueShatter(living)) {
+            return false;
+        }
+        shatterStatue(living);
+        return true;
+    }
+
+    private static boolean canStatueShatter(EntityLiving living) {
+        if (living instanceof EntityDragonBase) {
+            return false;
+        }
+        return !(living instanceof IEntityOwnable) || ((IEntityOwnable) living).getOwnerId() == null;
+    }
+
+    private void shatterStatue(EntityLiving living) {
+        double volume = living.width * living.width * living.height;
+        int count = MathHelper.clamp(1 + MathHelper.ceil(volume * 4.0D) + rand.nextInt(2), 2, 64);
+        living.world.playEvent(2001, new BlockPos(living), Block.getStateId(Blocks.COBBLESTONE.getDefaultState()));
+        for (int i = 0; i < count; i++) {
+            living.entityDropItem(new ItemStack(Blocks.COBBLESTONE), living.height * rand.nextFloat());
+        }
+        living.setDead();
     }
 
     @SubscribeEvent

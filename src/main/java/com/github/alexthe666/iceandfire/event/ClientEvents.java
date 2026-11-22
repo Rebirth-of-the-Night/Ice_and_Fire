@@ -26,6 +26,7 @@ import net.minecraft.client.renderer.entity.RenderLivingBase;
 import net.minecraft.client.renderer.entity.layers.LayerRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
+import java.lang.reflect.Field;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -342,6 +343,15 @@ public class ClientEvents {
 
     @SubscribeEvent
     public void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
+        if (event.getEntityLiving() instanceof EntityLiving && event.getEntityLiving().world.isRemote) {
+            StoneEntityProperties stoneProps = EntityPropertiesHandler.INSTANCE.getProperties(event.getEntityLiving(), StoneEntityProperties.class);
+            if (stoneProps != null && stoneProps.isStone) {
+                // The vanilla client tick spawns mob particles (enderman portals, blaze smoke, ...), so statues skip it.
+                event.setCanceled(true);
+                followServerPosition((EntityLiving) event.getEntityLiving());
+                return;
+            }
+        }
         if (event.getEntityLiving() instanceof EntityPlayer) {
             EntityPlayer player = (EntityPlayer) event.getEntityLiving();
             if (player.world.isRemote && IafKeybindRegistry.dragon_change_view.isPressed()) {
@@ -388,6 +398,30 @@ public class ClientEvents {
                     renderer.stopUseShader();
                 }
             }
+        }
+    }
+
+    private static final Field INTERP_STEPS = ObfuscationReflectionHelper.findField(EntityLivingBase.class, "field_70716_bi");
+    private static final Field INTERP_X = ObfuscationReflectionHelper.findField(EntityLivingBase.class, "field_184623_bh");
+    private static final Field INTERP_Y = ObfuscationReflectionHelper.findField(EntityLivingBase.class, "field_184624_bi");
+    private static final Field INTERP_Z = ObfuscationReflectionHelper.findField(EntityLivingBase.class, "field_184625_bj");
+
+    /** The position interpolation step of EntityLivingBase.onLivingUpdate, which a skipped client tick would lose. */
+    private static void followServerPosition(EntityLiving living) {
+        living.prevPosX = living.posX;
+        living.prevPosY = living.posY;
+        living.prevPosZ = living.posZ;
+        try {
+            int steps = INTERP_STEPS.getInt(living);
+            if (steps > 0) {
+                double x = living.posX + (INTERP_X.getDouble(living) - living.posX) / steps;
+                double y = living.posY + (INTERP_Y.getDouble(living) - living.posY) / steps;
+                double z = living.posZ + (INTERP_Z.getDouble(living) - living.posZ) / steps;
+                INTERP_STEPS.setInt(living, steps - 1);
+                living.setPosition(x, y, z);
+            }
+        } catch (IllegalAccessException e) {
+            throw new RuntimeException(e);
         }
     }
 

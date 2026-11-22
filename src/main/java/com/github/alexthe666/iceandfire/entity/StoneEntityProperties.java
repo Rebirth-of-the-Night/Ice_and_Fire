@@ -11,6 +11,9 @@ public class StoneEntityProperties extends EntityProperties<EntityLiving> {
     private float bodyYaw;
     private float headYaw;
     private float headPitch;
+    // Statues fall on their own instead of through motionY, which flying mobs damp or reset every tick.
+    public double fallVelocity;
+    public double fallenBlocks;
 
     public static void applyPetrifiedName(EntityLiving statue, String originalName) {
         String prefix = "Petrified ";
