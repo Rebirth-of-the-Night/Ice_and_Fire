@@ -114,16 +114,16 @@ public class WorldGenEvents implements IWorldGenerator {
         return Math.abs(degradeSurface(world, top).getY() + 1 - surfaceY) <= 2;
     }
 
-    /** Extends the dirt base of the template down to solid ground so no side is left hanging. */
+    /** Extends the soil base of the template down to solid ground so no side is left hanging. */
     private static void fillBelowGraveyard(World world, BlockPos a, BlockPos b) {
         int minX = Math.min(a.getX(), b.getX());
         int maxX = Math.max(a.getX(), b.getX());
         int minZ = Math.min(a.getZ(), b.getZ());
         int maxZ = Math.max(a.getZ(), b.getZ());
-        IBlockState dirt = Blocks.DIRT.getDefaultState();
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 BlockPos pos = new BlockPos(x, a.getY() - 1, z);
+                IBlockState dirt = GraveyardProcessor.adaptToBiome(world.getBiome(pos), Blocks.DIRT.getDefaultState());
                 while (pos.getY() > 1 && !world.getBlockState(pos).isOpaqueCube()) {
                     world.setBlockState(pos, dirt, 2);
                     pos = pos.down();
