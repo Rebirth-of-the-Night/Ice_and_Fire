@@ -228,6 +228,7 @@ public class IceAndFireConfig {
     public int generateGraveyardChance = 256;
     public boolean ghostSpawnFromPlayerDeaths = true;
     public int ghostSpawnChanceFromGraveyardSoil = 9;
+    public int ghostChestMaxGhosts = 1;
     public int bloodedDragonArmorSetEffectCooldown = 300;
     public boolean fireDragonUseSmokeAttack = true;
     public String villagerTradingItem = "iceandfire:sapphire_gem"; // TODO make trading item configurable
@@ -416,6 +417,7 @@ public class IceAndFireConfig {
         this.ghostSpawnFromPlayerDeaths = bool(GHOST, "Player Death Spawns Ghost", true, "True if allow spawn ghost when player death");
         migrate(config, "Ghost Spawn Rate At Graveyard Soid", GHOST, "Ghost Spawn Rate At Graveyard Soil");
         this.ghostSpawnChanceFromGraveyardSoil = integer(GHOST, "Ghost Spawn Rate At Graveyard Soil", 9, 1, 100, "Chance graveyard soil spawn a ghost, Higher number = more rare");
+        this.ghostChestMaxGhosts = integer(GHOST, "Haunted Chest Ghost Count", 1, -1, 1000, "How many ghosts each haunted chest releases when opened, one per opening. 0 disables chest ghosts, -1 releases a ghost on every opening");
 
         // Mobs - Gorgon
         this.gorgonMaxHealth = decimal(GORGON, "Gorgon Max Health", 100, 1, 10000, "Maximum gorgon health");
