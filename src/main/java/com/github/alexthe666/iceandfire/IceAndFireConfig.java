@@ -20,7 +20,6 @@ public class IceAndFireConfig {
     public boolean enableStructureLocator = false;
     public boolean customMainMenu = true;
     public boolean useVanillaFont = false;
-    public boolean logCascadingWorldGen = false;
     public boolean logStartupVerse = false;
     public boolean baublesIntegration = true;
     public boolean generateSilverOre = true;
@@ -292,7 +291,6 @@ public class IceAndFireConfig {
 
         // General
         this.logStartupVerse = bool(GENERAL, "Log Startup Verse", false, "Whether to print the startup verse and season 8 comment to the console.");
-        this.logCascadingWorldGen = bool(GENERAL, "Log Cascading World Gen", false, "Whether to log cascading world gen lag. We hope to fix all cascading lag in the future, but the server console spam is over the top.");
         this.enableStructureLocator = bool(GENERAL, "Enable Structure Locator", false, "Registers the Creative-only structure teleporter items and records structure locations as they generate. Requires a restart. When false, no items are registered and nothing is tracked.");
         requiresRestart(GENERAL, "Enable Structure Locator");
 
@@ -606,6 +604,8 @@ public class IceAndFireConfig {
         if (config.hasCategory(LEGACY_CATEGORY)) {
             config.removeCategory(config.getCategory(LEGACY_CATEGORY));
         }
+        // Structures no longer cause cascading worldgen, so Forge's warning is no longer hidden.
+        config.getCategory(GENERAL).remove("Log Cascading World Gen");
     }
 
     private void initCategories() {

@@ -12,10 +12,12 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.gen.feature.WorldGenerator;
+import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.template.PlacementSettings;
 import net.minecraft.world.gen.structure.template.Template;
 import net.minecraft.world.gen.structure.template.TemplateManager;
 
+import javax.annotation.Nullable;
 import java.util.Random;
 
 public class WorldGenScriberHouse extends WorldGenerator {
@@ -46,12 +48,17 @@ public class WorldGenScriberHouse extends WorldGenerator {
 
     @Override
     public boolean generate(World worldIn, Random rand, BlockPos position) {
+        return generate(worldIn, rand, position, null);
+    }
+
+    /** Village pieces generate one chunk at a time; only the part inside {@code bounds} is placed. */
+    public boolean generate(World worldIn, Random rand, BlockPos position, @Nullable StructureBoundingBox bounds) {
         if (worldIn == null) {
             return false;
         }
         MinecraftServer server = worldIn.getMinecraftServer();
         TemplateManager templateManager = worldIn.getSaveHandler().getStructureTemplateManager();
-        PlacementSettings settings = new PlacementSettings().setRotation(rotation).setMirror(Mirror.NONE);
+        PlacementSettings settings = new PlacementSettings().setRotation(rotation).setMirror(Mirror.NONE).setBoundingBox(bounds);
         Template template = templateManager.getTemplate(server, HOUSE);
         Biome biome = worldIn.getBiome(position);
         int xSize = template.getSize().getX() / 2;

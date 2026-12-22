@@ -1,6 +1,7 @@
 package com.github.alexthe666.iceandfire.event;
 
 import com.github.alexthe666.iceandfire.IceAndFire;
+import com.github.alexthe666.iceandfire.world.DeferredStructures;
 import com.github.alexthe666.iceandfire.world.LocatableStructure;
 import com.github.alexthe666.iceandfire.world.StructureLocatorData;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -367,6 +368,8 @@ public final class StructureSearch {
                 provider.provideChunk(chunk.x + 1, chunk.z);
                 provider.provideChunk(chunk.x, chunk.z + 1);
                 provider.provideChunk(chunk.x + 1, chunk.z + 1);
+                // Large structures wait for their surroundings to populate; the search needs them now.
+                DeferredStructures.flush(world, chunk);
             } finally {
                 populationChunk = null;
                 nearbySites.clear();

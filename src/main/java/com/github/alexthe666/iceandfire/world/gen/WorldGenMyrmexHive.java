@@ -23,7 +23,13 @@ public class WorldGenMyrmexHive extends WorldGenerator {
     private static final IBlockState STICKY_DESERT_RESIN = IafBlockRegistry.myrmex_resin_sticky.getDefaultState();
     private static final IBlockState JUNGLE_RESIN = IafBlockRegistry.myrmex_resin.getDefaultState().withProperty(BlockMyrmexResin.VARIANT, BlockMyrmexResin.EnumType.JUNGLE);
     private static final IBlockState STICKY_JUNGLE_RESIN = IafBlockRegistry.myrmex_resin_sticky.getDefaultState().withProperty(BlockMyrmexResin.VARIANT, BlockMyrmexResin.EnumType.JUNGLE);
+    /** Furthest horizontal distance from the queen's room that a hive may read or write. */
+    public static final int REACH = 80;
+    // A room reaches its radius plus the random extra and a ring of resin; decorations and updates one more.
+    private static final int ROOM_EXTENT = 12;
+    private static final int ENTRANCE_EXTENT = 8;
     public MyrmexHive hive;
+    private BlockPos center = BlockPos.ORIGIN;
     private int entrances = 0;
     private int totalRooms;
     private boolean hasFoodRoom;
@@ -49,6 +55,7 @@ public class WorldGenMyrmexHive extends WorldGenerator {
     }
 
     private void generateMainRoom(World world, Random rand, BlockPos position) {
+        center = position;
         hive = new MyrmexHive(world, position, 100);
         MyrmexWorldData.addHive(world, hive);
         IBlockState resin = jungle ? JUNGLE_RESIN : DESERT_RESIN;
@@ -127,6 +134,11 @@ public class WorldGenMyrmexHive extends WorldGenerator {
             }
         } else {
             if (rand.nextInt(100) < roomChance) {
+                // Branches that would leave the hive's reach are dropped, so the hive never touches chunks
+                // outside the area that DeferredStructures has loaded for it.
+                if (horizontalDistance(offset.offset(direction, length)) + ROOM_EXTENT > REACH) {
+                    return;
+                }
                 for (int i = 0; i < length; i++) {
                     generateCircle(world, rand, offset.offset(direction, i), 3, 5, direction);
                 }
@@ -177,7 +189,7 @@ public class WorldGenMyrmexHive extends WorldGenerator {
     private void generateEntrance(World world, Random rand, BlockPos position, int size, int height, EnumFacing direction) {
         BlockPos up = position.up();
         hive.getEntranceBottoms().put(up, direction);
-        while (!world.canBlockSeeSky(up)) {
+        while (!world.canBlockSeeSky(up) && horizontalDistance(up.offset(direction)) + ENTRANCE_EXTENT <= REACH) {
             generateCircleRespectSky(world, rand, up, size, height, direction);
             up = up.up().offset(direction);
         }
@@ -188,6 +200,10 @@ public class WorldGenMyrmexHive extends WorldGenerator {
         decorateSphere(world, rand, up.up(), size, height - 1, RoomType.ENTERANCE);
         hive.getEntrances().put(up, direction);
         entrances++;
+    }
+
+    private int horizontalDistance(BlockPos pos) {
+        return Math.max(Math.abs(pos.getX() - center.getX()), Math.abs(pos.getZ() - center.getZ()));
     }
 
     private void generateCircle(World world, Random rand, BlockPos position, int size, int height, EnumFacing direction) {

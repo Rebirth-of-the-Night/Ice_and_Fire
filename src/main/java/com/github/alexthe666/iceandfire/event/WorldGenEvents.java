@@ -4,6 +4,7 @@ import com.github.alexthe666.iceandfire.IceAndFire;
 import com.github.alexthe666.iceandfire.block.IafBlockRegistry;
 import com.github.alexthe666.iceandfire.entity.*;
 import com.github.alexthe666.iceandfire.world.BiomeSpawnFilter;
+import com.github.alexthe666.iceandfire.world.DeferredStructures;
 import com.github.alexthe666.iceandfire.world.LocatableStructure;
 import com.github.alexthe666.iceandfire.world.MyrmexWorldData;
 import com.github.alexthe666.iceandfire.world.StructureLocatorData;
@@ -24,6 +25,7 @@ import net.minecraft.util.Mirror;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.Rotation;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldType;
 import net.minecraft.world.biome.Biome;
@@ -38,6 +40,7 @@ import net.minecraftforge.common.BiomeDictionary.Type;
 import net.minecraftforge.fml.common.IWorldGenerator;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 public class WorldGenEvents implements IWorldGenerator {
 
@@ -66,6 +69,25 @@ public class WorldGenEvents implements IWorldGenerator {
     private BlockPos lastSirenIsland = null;
     private BlockPos lastMausoleum = null;
     private BlockPos lastHydraCave = null;
+
+    // How far each structure may read or write from its origin. Structures wider than the 8 blocks of slack that
+    // population allows are deferred until every chunk in this reach is populated (see DeferredStructures).
+    private static final int GORGON_TEMPLE_REACH = 48;
+    private static final int GRAVEYARD_REACH = 32;
+    private static final int SIREN_ISLAND_REACH = 24;
+    private static final int CYCLOPS_CAVE_REACH = 48;
+    private static final int PIXIE_VILLAGE_REACH = 33;
+    private static final int DRAGON_ROOST_REACH = 56;
+    private static final int DRAGON_DEN_REACH = 64;
+    private static final int SNOW_VILLAGE_REACH = 33;
+    private static final int MAUSOLEUM_REACH = 56;
+    private static final int HYDRA_CAVE_REACH = 20;
+    /** Structure teleporter fallback sites lie up to this far from the chunk being searched. */
+    private static final int SEARCH_SITE_REACH = 32;
+
+    public WorldGenEvents() {
+        DeferredStructures.setRunner(this::generateDeferred);
+    }
 
     public static BlockPos getHeight(World world, BlockPos pos) {
         // World#getHeight reports zero for unloaded chunks, even when their terrain exists.
@@ -142,11 +164,6 @@ public class WorldGenEvents implements IWorldGenerator {
         if (isDimensionBlacklisted(world.provider.getDimension(), false))
             return;
 
-        boolean prevLogCascadingWorldGen = net.minecraftforge.common.ForgeModContainer.logCascadingWorldGeneration;
-        double spawnCheck = IceAndFire.CONFIG.worldGenDistance * IceAndFire.CONFIG.worldGenDistance;
-        if (!IceAndFire.CONFIG.logCascadingWorldGen) {
-            net.minecraftforge.common.ForgeModContainer.logCascadingWorldGeneration = false;
-        }
         int x = (chunkX * 16) + 8;
         int z = (chunkZ * 16) + 8;
         BlockPos height = getHeight(world, new BlockPos(x, 0, z));
@@ -160,59 +177,27 @@ public class WorldGenEvents implements IWorldGenerator {
         if (IceAndFire.CONFIG.spawnGorgons
                 && (random.nextInt(IceAndFire.CONFIG.spawnGorgonsChance) == 0 || searchTarget == LocatableStructure.GORGON_TEMPLE)
                 && LocatableStructure.GORGON_TEMPLE.allows(biome, types)) {
-            BlockPos temple = GORGON_TEMPLE.generate(world, random, height) ? height : null;
-            if (temple == null && searchTarget == LocatableStructure.GORGON_TEMPLE) {
-                for (BlockPos column : StructureSearch.getNearbySites(world)) {
-                    BlockPos site = getHeight(world, column);
-                    if (!world.getBlockState(site.down()).getMaterial().isLiquid()
-                            && BiomeSpawnFilter.GORGON_TEMPLE.allowsConfigured(world, site)
-                            && GORGON_TEMPLE.generate(world, random, site)) {
-                        temple = site;
-                        break;
-                    }
-                }
-            }
-            if (temple != null) {
-                StructureLocatorData.record(world, LocatableStructure.GORGON_TEMPLE, temple);
-            }
+            defer(world, LocatableStructure.GORGON_TEMPLE, height, chunkX, chunkZ, GORGON_TEMPLE_REACH, random,
+                    searchTarget == LocatableStructure.GORGON_TEMPLE ? StructureSearch.getNearbySites(world) : Collections.emptyList());
         }
         if (IceAndFire.CONFIG.generateGraveyards
                 && (random.nextInt(IceAndFire.CONFIG.generateGraveyardChance) == 0 || searchTarget == LocatableStructure.GRAVEYARD)
                 && LocatableStructure.GRAVEYARD.allows(biome, types)
                 && world.getBlockState(height.down()).isFullBlock() && world.isAirBlock(height.up())) {
-            Rotation rotation = Rotation.values()[random.nextInt(Rotation.values().length)];
-            Mirror mirror = Mirror.values()[random.nextInt(Mirror.values().length)];
-            MinecraftServer server = world.getMinecraftServer();
-            TemplateManager templateManager = world.getSaveHandler().getStructureTemplateManager();
-            PlacementSettings settings = new PlacementSettings().setRotation(rotation).setMirror(mirror);
-            Template template = templateManager.getTemplate(server, GRAVEYARD);
-            // Centre the rotated/mirrored footprint on the chosen column instead of anchoring one corner there.
-            BlockPos extent = Template.transformedBlockPos(settings, template.getSize().add(-1, 0, -1));
-            BlockPos center = height.add(-extent.getX() / 2, -4, -extent.getZ() / 2);
-            BlockPos opposite = center.add(extent);
-            if (isGraveyardSiteFlat(world, center, opposite) && !VillageAvoidance.intersects(world, center, opposite)) {
-                template.addBlocksToWorld(world, center, new GraveyardProcessor(), settings, 2);
-                fillBelowGraveyard(world, center, opposite);
-                StructureLocatorData.record(world, LocatableStructure.GRAVEYARD, center);
-            }
+            defer(world, LocatableStructure.GRAVEYARD, height, chunkX, chunkZ, GRAVEYARD_REACH, random, Collections.emptyList());
         }
         if (IceAndFire.CONFIG.generateSirenIslands && isFarEnoughFromSpawn(world, height) && LocatableStructure.SIREN_ISLAND.allows(biome, types)
                 && (random.nextInt(IceAndFire.CONFIG.generateSirenChance + 1) == 0 || searchTarget == LocatableStructure.SIREN_ISLAND)
-                && (lastSirenIsland == null || lastSirenIsland.distanceSq(height) >= spawnCheck)) {
-            SIREN_ISLAND.generate(world, random, height);
-            StructureLocatorData.record(world, LocatableStructure.SIREN_ISLAND, height);
-            lastSirenIsland = height;
+                && isSpaced(lastSirenIsland, height)) {
+            defer(world, LocatableStructure.SIREN_ISLAND, height, chunkX, chunkZ, SIREN_ISLAND_REACH, random, Collections.emptyList());
         }
 
         if (IceAndFire.CONFIG.generateCyclopsCaves && isFarEnoughFromSpawn(world, height) && LocatableStructure.CYCLOPS_CAVE.allows(biome, types)
                 && (random.nextInt(IceAndFire.CONFIG.spawnCyclopsCaveChance + 1) == 0 || searchTarget == LocatableStructure.CYCLOPS_CAVE)
-                && world.getBlockState(height.down()).isOpaqueCube() && (lastCyclopsCave == null || lastCyclopsCave.distanceSq(height) >= spawnCheck)) {
-            if (CYCLOPS_CAVE.generate(world, random, height)) {
-                StructureLocatorData.record(world, LocatableStructure.CYCLOPS_CAVE, height);
-                lastCyclopsCave = height;
-            }
+                && world.getBlockState(height.down()).isOpaqueCube() && isSpaced(lastCyclopsCave, height)) {
+            defer(world, LocatableStructure.CYCLOPS_CAVE, height, chunkX, chunkZ, CYCLOPS_CAVE_REACH, random, Collections.emptyList());
         }
-        if (IceAndFire.CONFIG.generateWanderingCyclops && isFarEnoughFromSpawn(world, height) && BiomeSpawnFilter.WANDERING_CYCLOPS.allows(biome, types.contains(Type.PLAINS)) && (lastCyclopsCave == null || lastCyclopsCave.distanceSq(height) >= spawnCheck)) {
+        if (IceAndFire.CONFIG.generateWanderingCyclops && isFarEnoughFromSpawn(world, height) && BiomeSpawnFilter.WANDERING_CYCLOPS.allows(biome, types.contains(Type.PLAINS)) && isSpaced(lastCyclopsCave, height)) {
             if (random.nextInt(IceAndFire.CONFIG.spawnWanderingCyclopsChance + 1) == 0) {
                 EntityCyclops cyclops = new EntityCyclops(world);
                 cyclops.setPosition(x, height.getY() + 1, z);
@@ -231,59 +216,21 @@ public class WorldGenEvents implements IWorldGenerator {
                 lastCyclopsCave = height;
             }
         }
-        if (IceAndFire.CONFIG.spawnPixies && isFarEnoughFromSpawn(world, height) && (lastPixieVillage == null || lastPixieVillage.distanceSq(height) >= spawnCheck)) {
+        if (IceAndFire.CONFIG.spawnPixies && isFarEnoughFromSpawn(world, height) && isSpaced(lastPixieVillage, height)) {
             if (LocatableStructure.PIXIE_VILLAGE.allows(biome, types)
                     && (random.nextInt(IceAndFire.CONFIG.spawnPixiesChance + 1) == 0 || searchTarget == LocatableStructure.PIXIE_VILLAGE)) {
-                PIXIE_VILLAGE.generate(world, random, height);
-                StructureLocatorData.record(world, LocatableStructure.PIXIE_VILLAGE, height);
-                lastPixieVillage = height;
+                defer(world, LocatableStructure.PIXIE_VILLAGE, height, chunkX, chunkZ, PIXIE_VILLAGE_REACH, random, Collections.emptyList());
             }
         }
-        if (IceAndFire.CONFIG.generateDragonRoosts && isFarEnoughFromSpawn(world, height) && !isDimensionBlacklisted(world.provider.getDimension(), true) && (lastDragonRoost == null || lastDragonRoost.distanceSq(height) >= spawnCheck)) {
+        if (IceAndFire.CONFIG.generateDragonRoosts && isFarEnoughFromSpawn(world, height) && !isDimensionBlacklisted(world.provider.getDimension(), true) && isSpaced(lastDragonRoost, height)) {
             boolean isHills = types.contains(Type.HILLS) || types.contains(Type.MOUNTAIN) && !types.contains(Type.SNOWY);
-            if (LocatableStructure.FIRE_DRAGON_ROOST.allows(biome, types)) {
-                if (random.nextInt((isHills ? IceAndFire.CONFIG.generateDragonRoostChance : IceAndFire.CONFIG.generateDragonRoostChance * 2) + 1) == 0
-                        || searchTarget == LocatableStructure.FIRE_DRAGON_ROOST) {
-                    BlockPos surface = world.getHeight(new BlockPos(x, 0, z));
-                    surface = degradeSurface(world, surface);
-                    if (FIRE_DRAGON_ROOST.generate(world, random, surface,
-                        candidate -> BiomeSpawnFilter.FIRE_DRAGON_ROOST.allowsConfigured(world, candidate)
-                            && isFarEnoughFromSpawn(world, candidate)
-                            && (lastDragonRoost == null || lastDragonRoost.distanceSq(candidate) >= spawnCheck),
-                        searchTarget == LocatableStructure.FIRE_DRAGON_ROOST ? StructureSearch.getNearbySites(world) : Collections.emptyList())) {
-                        lastDragonRoost = FIRE_DRAGON_ROOST.getLastGeneratedPosition();
-                        StructureLocatorData.record(world, LocatableStructure.FIRE_DRAGON_ROOST, lastDragonRoost);
-                    }
-                }
-            }
-            if (LocatableStructure.ICE_DRAGON_ROOST.allows(biome, types)) {
-                if (random.nextInt((isHills ? IceAndFire.CONFIG.generateDragonRoostChance : IceAndFire.CONFIG.generateDragonRoostChance * 2) + 1) == 0
-                        || searchTarget == LocatableStructure.ICE_DRAGON_ROOST) {
-                    BlockPos surface = world.getHeight(new BlockPos(x, 0, z));
-                    surface = degradeSurface(world, surface);
-                    if (ICE_DRAGON_ROOST.generate(world, random, surface,
-                        candidate -> BiomeSpawnFilter.ICE_DRAGON_ROOST.allowsConfigured(world, candidate)
-                            && isFarEnoughFromSpawn(world, candidate)
-                            && (lastDragonRoost == null || lastDragonRoost.distanceSq(candidate) >= spawnCheck),
-                        searchTarget == LocatableStructure.ICE_DRAGON_ROOST ? StructureSearch.getNearbySites(world) : Collections.emptyList())) {
-                        lastDragonRoost = ICE_DRAGON_ROOST.getLastGeneratedPosition();
-                        StructureLocatorData.record(world, LocatableStructure.ICE_DRAGON_ROOST, lastDragonRoost);
-                    }
-                }
-            }
-            if (LocatableStructure.LIGHTNING_DRAGON_ROOST.allows(biome, types)) {
-                if (random.nextInt((isHills ? IceAndFire.CONFIG.generateDragonRoostChance : IceAndFire.CONFIG.generateDragonRoostChance * 2) + 1) == 0
-                        || searchTarget == LocatableStructure.LIGHTNING_DRAGON_ROOST) {
-                    BlockPos surface = world.getHeight(new BlockPos(x, 0, z));
-                    surface = degradeSurface(world, surface);
-                    if (LIGHTNING_DRAGON_ROOST.generate(world, random, surface,
-                        candidate -> BiomeSpawnFilter.LIGHTNING_DRAGON_ROOST.allowsConfigured(world, candidate)
-                            && isFarEnoughFromSpawn(world, candidate)
-                            && (lastDragonRoost == null || lastDragonRoost.distanceSq(candidate) >= spawnCheck),
-                        searchTarget == LocatableStructure.LIGHTNING_DRAGON_ROOST ? StructureSearch.getNearbySites(world) : Collections.emptyList())) {
-                        lastDragonRoost = LIGHTNING_DRAGON_ROOST.getLastGeneratedPosition();
-                        StructureLocatorData.record(world, LocatableStructure.LIGHTNING_DRAGON_ROOST, lastDragonRoost);
-                    }
+            int roostChance = (isHills ? IceAndFire.CONFIG.generateDragonRoostChance : IceAndFire.CONFIG.generateDragonRoostChance * 2) + 1;
+            for (LocatableStructure roost : new LocatableStructure[]{LocatableStructure.FIRE_DRAGON_ROOST,
+                    LocatableStructure.ICE_DRAGON_ROOST, LocatableStructure.LIGHTNING_DRAGON_ROOST}) {
+                if (roost.allows(biome, types) && (random.nextInt(roostChance) == 0 || searchTarget == roost)) {
+                    BlockPos surface = degradeSurface(world, world.getHeight(new BlockPos(x, 0, z)));
+                    defer(world, roost, surface, chunkX, chunkZ, DRAGON_ROOST_REACH, random,
+                            searchTarget == roost ? StructureSearch.getNearbySites(world) : Collections.emptyList());
                 }
             }
         }
@@ -367,39 +314,16 @@ public class WorldGenEvents implements IWorldGenerator {
                 }
             }
         }
-        if (IceAndFire.CONFIG.generateDragonDens && isFarEnoughFromSpawn(world, height) && !isDimensionBlacklisted(world.provider.getDimension(), true) && (lastDragonCave == null || lastDragonCave.distanceSq(height) >= spawnCheck)) {
+        if (IceAndFire.CONFIG.generateDragonDens && isFarEnoughFromSpawn(world, height) && !isDimensionBlacklisted(world.provider.getDimension(), true) && isSpaced(lastDragonCave, height)) {
             boolean isHills = types.contains(Type.HILLS) || types.contains(Type.MOUNTAIN);
-            if (LocatableStructure.FIRE_DRAGON_DEN.allows(biome, types)) {
-                if (random.nextInt((isHills ? IceAndFire.CONFIG.generateDragonDenChance : IceAndFire.CONFIG.generateDragonDenChance * 2) + 1) == 0
-                        || searchTarget == LocatableStructure.FIRE_DRAGON_DEN) {
-                    int newY = 20 + random.nextInt(20);
-                    BlockPos pos = new BlockPos(x, newY, z);
-                    if (!world.canBlockSeeSky(pos)) {
-                        FIRE_DRAGON_CAVE.generate(world, random, pos);
-                        StructureLocatorData.record(world, LocatableStructure.FIRE_DRAGON_DEN, pos);
-                        lastDragonCave = pos;
-                    }
-                }
-            }
-            if (LocatableStructure.ICE_DRAGON_DEN.allows(biome, types)) {
-                if (random.nextInt((isHills ? IceAndFire.CONFIG.generateDragonDenChance : IceAndFire.CONFIG.generateDragonDenChance * 2) + 1) == 0
-                        || searchTarget == LocatableStructure.ICE_DRAGON_DEN) {
-                    int newY = 20 + random.nextInt(20);
-                    BlockPos pos = new BlockPos(x, newY, z);
-                    ICE_DRAGON_CAVE.generate(world, random, pos);
-                    StructureLocatorData.record(world, LocatableStructure.ICE_DRAGON_DEN, pos);
-                    lastDragonCave = pos;
-                }
-            }
-            if (LocatableStructure.LIGHTNING_DRAGON_DEN.allows(biome, types)) {
-                if (random.nextInt((isHills ? IceAndFire.CONFIG.generateDragonDenChance : IceAndFire.CONFIG.generateDragonDenChance * 2) + 1) == 0
-                        || searchTarget == LocatableStructure.LIGHTNING_DRAGON_DEN) {
-                    int newY = 20 + random.nextInt(20);
-                    BlockPos pos = new BlockPos(x, newY, z);
-                    if (!world.canBlockSeeSky(pos)) {
-                        LIGHTNING_DRAGON_CAVE.generate(world, random, pos);
-                        StructureLocatorData.record(world, LocatableStructure.LIGHTNING_DRAGON_DEN, pos);
-                        lastDragonCave = pos;
+            int denChance = (isHills ? IceAndFire.CONFIG.generateDragonDenChance : IceAndFire.CONFIG.generateDragonDenChance * 2) + 1;
+            for (LocatableStructure den : new LocatableStructure[]{LocatableStructure.FIRE_DRAGON_DEN,
+                    LocatableStructure.ICE_DRAGON_DEN, LocatableStructure.LIGHTNING_DRAGON_DEN}) {
+                if (den.allows(biome, types) && (random.nextInt(denChance) == 0 || searchTarget == den)) {
+                    BlockPos pos = new BlockPos(x, 20 + random.nextInt(20), z);
+                    // Ice dens may open to the sky; the others stay buried.
+                    if (den == LocatableStructure.ICE_DRAGON_DEN || !world.canBlockSeeSky(pos)) {
+                        defer(world, den, pos, chunkX, chunkZ, DRAGON_DEN_REACH, random, Collections.emptyList());
                     }
                 }
             }
@@ -425,12 +349,12 @@ public class WorldGenEvents implements IWorldGenerator {
                 int count = 3 + random.nextInt(6);
                 for (int sapphireAmount = 0; sapphireAmount < count; sapphireAmount++) {
                     int oreHeight = random.nextInt(28) + 4;
-                    int xOre = (chunkX * 16) + random.nextInt(16);
-                    int zOre = (chunkZ * 16) + random.nextInt(16);
+                    int xOre = (chunkX * 16) + 8 + random.nextInt(16);
+                    int zOre = (chunkZ * 16) + 8 + random.nextInt(16);
                     BlockPos pos = new BlockPos(xOre, oreHeight, zOre);
                     IBlockState state = world.getBlockState(pos);
                     if (state.getBlock().isReplaceableOreGen(state, world, pos, BlockMatcher.forBlock(Blocks.STONE))) {
-                        world.setBlockState(pos, IafBlockRegistry.sapphireOre.getDefaultState());
+                        world.setBlockState(pos, IafBlockRegistry.sapphireOre.getDefaultState(), 2);
                     }
                 }
             }
@@ -440,20 +364,19 @@ public class WorldGenEvents implements IWorldGenerator {
                 int count = 3 + random.nextInt(6);
                 for (int sapphireAmount = 0; sapphireAmount < count; sapphireAmount++) {
                     int oreHeight = random.nextInt(28) + 4;
-                    int xOre = (chunkX * 16) + random.nextInt(16);
-                    int zOre = (chunkZ * 16) + random.nextInt(16);
+                    int xOre = (chunkX * 16) + 8 + random.nextInt(16);
+                    int zOre = (chunkZ * 16) + 8 + random.nextInt(16);
                     BlockPos pos = new BlockPos(xOre, oreHeight, zOre);
                     IBlockState state = world.getBlockState(pos);
                     if (state.getBlock().isReplaceableOreGen(state, world, pos, BlockMatcher.forBlock(Blocks.STONE))) {
-                        world.setBlockState(pos, IafBlockRegistry.amethystOre.getDefaultState());
+                        world.setBlockState(pos, IafBlockRegistry.amethystOre.getDefaultState(), 2);
                     }
                 }
             }
         }
-        if (IceAndFire.CONFIG.generateSnowVillages && LocatableStructure.SNOW_VILLAGE.allows(biome, types) && (lastSnowVillage == null || lastSnowVillage.distanceSq(height) >= spawnCheck)) {
-            if (SNOW_VILLAGE.generate(world, random, height)) {
-                lastSnowVillage = height;
-            }
+        if (IceAndFire.CONFIG.generateSnowVillages && LocatableStructure.SNOW_VILLAGE.allows(biome, types) && isSpaced(lastSnowVillage, height)
+                && SNOW_VILLAGE.shouldGenerate(world, random, height)) {
+            defer(world, LocatableStructure.SNOW_VILLAGE, height, chunkX, chunkZ, SNOW_VILLAGE_REACH, random, Collections.emptyList());
         }
         boolean myrmexRoll = IceAndFire.CONFIG.generateMyrmexColonies && random.nextInt(IceAndFire.CONFIG.myrmexColonyGenChance) == 0;
         boolean searchingForHive = searchTarget == LocatableStructure.JUNGLE_MYRMEX_HIVE
@@ -464,14 +387,11 @@ public class WorldGenEvents implements IWorldGenerator {
             boolean desert = LocatableStructure.DESERT_MYRMEX_HIVE.allows(biome, types);
             LocatableStructure hiveType = jungle ? LocatableStructure.JUNGLE_MYRMEX_HIVE : LocatableStructure.DESERT_MYRMEX_HIVE;
             if ((jungle || desert) && (myrmexRoll || searchTarget == hiveType)
-                    && (lastMyrmexHive == null || lastMyrmexHive.distanceSq(height) >= spawnCheck)) {
+                    && isSpaced(lastMyrmexHive, height)) {
                 BlockPos lowestHeight = new BlockPos(height.getX(), world.getChunksLowestHorizon(height.getX(), height.getZ()), height.getZ());
                 int down = Math.max(15, lowestHeight.getY() - 20 + random.nextInt(10));
-                WorldGenMyrmexHive hiveGenerator = jungle ? JUNGLE_MYRMEX_HIVE : DESERT_MYRMEX_HIVE;
                 BlockPos center = new BlockPos(lowestHeight.getX(), down, lowestHeight.getZ());
-                hiveGenerator.generate(world, random, center);
-                StructureLocatorData.record(world, hiveType, center);
-                lastMyrmexHive = height;
+                defer(world, hiveType, center, chunkX, chunkZ, WorldGenMyrmexHive.REACH, random, Collections.emptyList());
             }
         }
         if (!isDimensionBlacklisted(world.provider.getDimension(), true)) {
@@ -508,28 +428,167 @@ public class WorldGenEvents implements IWorldGenerator {
                 }
             }
         }
-        if (IceAndFire.CONFIG.generateMausoleums && (lastMausoleum == null || lastMausoleum.distanceSq(height) >= spawnCheck)) {
+        if (IceAndFire.CONFIG.generateMausoleums && isSpaced(lastMausoleum, height)) {
             if (LocatableStructure.MAUSOLEUM.allows(biome, types)) {
                 if (random.nextInt(IceAndFire.CONFIG.generateMausoleumChance + 1) == 0 || searchTarget == LocatableStructure.MAUSOLEUM) {
-                    BlockPos surface = world.getHeight(new BlockPos(x, 0, z));
-                    surface = degradeSurface(world, surface);
-                    if (new WorldGenMausoleum(EnumFacing.byHorizontalIndex(random.nextInt(4))).generate(world, random, surface)) {
-                        lastMausoleum = surface;
-                        StructureLocatorData.record(world, LocatableStructure.MAUSOLEUM, surface);
-                    }
+                    BlockPos surface = degradeSurface(world, world.getHeight(new BlockPos(x, 0, z)));
+                    defer(world, LocatableStructure.MAUSOLEUM, surface, chunkX, chunkZ, MAUSOLEUM_REACH, random, Collections.emptyList());
                 }
             }
         }
         if (IceAndFire.CONFIG.generateHydraCaves && isFarEnoughFromSpawn(world, height) && LocatableStructure.HYDRA_CAVE.allows(biome, types)
                 && (random.nextInt(IceAndFire.CONFIG.generateHydraChance + 1) == 0 || searchTarget == LocatableStructure.HYDRA_CAVE)
-                && world.getBlockState(height.down()).isOpaqueCube() && (lastHydraCave == null || lastHydraCave.distanceSq(height) >= spawnCheck)) {
-            if (HYDRA_CAVE.generate(world, random, height)) {
-                StructureLocatorData.record(world, LocatableStructure.HYDRA_CAVE, height);
-            }
-            lastHydraCave = height;
+                && world.getBlockState(height.down()).isOpaqueCube() && isSpaced(lastHydraCave, height)) {
+            defer(world, LocatableStructure.HYDRA_CAVE, height, chunkX, chunkZ, HYDRA_CAVE_REACH, random, Collections.emptyList());
         }
-        if (!IceAndFire.CONFIG.logCascadingWorldGen) {
-            net.minecraftforge.common.ForgeModContainer.logCascadingWorldGeneration = prevLogCascadingWorldGen;
+    }
+
+    private static void defer(World world, LocatableStructure structure, BlockPos origin, int chunkX, int chunkZ, int reach,
+                              Random random, List<BlockPos> sites) {
+        DeferredStructures.schedule(world, structure, origin, new ChunkPos(chunkX, chunkZ),
+                sites.isEmpty() ? reach : reach + SEARCH_SITE_REACH, random.nextLong(), sites);
+    }
+
+    /** Structures of one type keep the configured distance from the last one that generated. */
+    private static boolean isSpaced(BlockPos last, BlockPos pos) {
+        double distance = IceAndFire.CONFIG.worldGenDistance;
+        return last == null || last.distanceSq(pos) >= distance * distance;
+    }
+
+    /** Runs a structure queued during population, once its whole footprint has been populated. */
+    private void generateDeferred(World world, DeferredStructures.Entry entry, Random random) {
+        BlockPos origin = entry.origin;
+        LocatableStructure structure = entry.structure;
+        switch (structure) {
+            case GORGON_TEMPLE: {
+                BlockPos temple = GORGON_TEMPLE.generate(world, random, origin) ? origin : null;
+                for (BlockPos column : entry.sites) {
+                    if (temple != null) {
+                        break;
+                    }
+                    BlockPos site = getHeight(world, column);
+                    if (!world.getBlockState(site.down()).getMaterial().isLiquid()
+                            && BiomeSpawnFilter.GORGON_TEMPLE.allowsConfigured(world, site)
+                            && GORGON_TEMPLE.generate(world, random, site)) {
+                        temple = site;
+                    }
+                }
+                if (temple != null) {
+                    StructureLocatorData.record(world, structure, temple);
+                }
+                break;
+            }
+            case GRAVEYARD:
+                generateGraveyard(world, random, origin);
+                break;
+            case SIREN_ISLAND:
+                if (isSpaced(lastSirenIsland, origin)) {
+                    SIREN_ISLAND.generate(world, random, origin);
+                    StructureLocatorData.record(world, structure, origin);
+                    lastSirenIsland = origin;
+                }
+                break;
+            case CYCLOPS_CAVE:
+                if (isSpaced(lastCyclopsCave, origin) && CYCLOPS_CAVE.generate(world, random, origin)) {
+                    StructureLocatorData.record(world, structure, origin);
+                    lastCyclopsCave = origin;
+                }
+                break;
+            case PIXIE_VILLAGE:
+                if (isSpaced(lastPixieVillage, origin)) {
+                    PIXIE_VILLAGE.generate(world, random, origin);
+                    StructureLocatorData.record(world, structure, origin);
+                    lastPixieVillage = origin;
+                }
+                break;
+            case FIRE_DRAGON_ROOST:
+            case ICE_DRAGON_ROOST:
+            case LIGHTNING_DRAGON_ROOST: {
+                BiomeSpawnFilter filter = BiomeSpawnFilter.valueOf(structure.name());
+                Predicate<BlockPos> allowed = candidate -> filter.allowsConfigured(world, candidate)
+                        && isFarEnoughFromSpawn(world, candidate) && isSpaced(lastDragonRoost, candidate);
+                BlockPos roost = null;
+                if (structure == LocatableStructure.FIRE_DRAGON_ROOST) {
+                    if (FIRE_DRAGON_ROOST.generate(world, random, origin, allowed, entry.sites)) {
+                        roost = FIRE_DRAGON_ROOST.getLastGeneratedPosition();
+                    }
+                } else if (structure == LocatableStructure.ICE_DRAGON_ROOST) {
+                    if (ICE_DRAGON_ROOST.generate(world, random, origin, allowed, entry.sites)) {
+                        roost = ICE_DRAGON_ROOST.getLastGeneratedPosition();
+                    }
+                } else if (LIGHTNING_DRAGON_ROOST.generate(world, random, origin, allowed, entry.sites)) {
+                    roost = LIGHTNING_DRAGON_ROOST.getLastGeneratedPosition();
+                }
+                if (roost != null) {
+                    lastDragonRoost = roost;
+                    StructureLocatorData.record(world, structure, roost);
+                }
+                break;
+            }
+            case FIRE_DRAGON_DEN:
+            case ICE_DRAGON_DEN:
+            case LIGHTNING_DRAGON_DEN:
+                if (isSpaced(lastDragonCave, origin)) {
+                    if (structure == LocatableStructure.FIRE_DRAGON_DEN) {
+                        FIRE_DRAGON_CAVE.generate(world, random, origin);
+                    } else if (structure == LocatableStructure.ICE_DRAGON_DEN) {
+                        ICE_DRAGON_CAVE.generate(world, random, origin);
+                    } else {
+                        LIGHTNING_DRAGON_CAVE.generate(world, random, origin);
+                    }
+                    StructureLocatorData.record(world, structure, origin);
+                    lastDragonCave = origin;
+                }
+                break;
+            case SNOW_VILLAGE:
+                if (isSpaced(lastSnowVillage, origin) && SNOW_VILLAGE.build(world, random, origin)) {
+                    lastSnowVillage = origin;
+                }
+                break;
+            case JUNGLE_MYRMEX_HIVE:
+            case DESERT_MYRMEX_HIVE:
+                if (isSpaced(lastMyrmexHive, origin) && MyrmexWorldData.get(world).getNearestHive(origin, 500) == null) {
+                    (structure == LocatableStructure.JUNGLE_MYRMEX_HIVE ? JUNGLE_MYRMEX_HIVE : DESERT_MYRMEX_HIVE)
+                            .generate(world, random, origin);
+                    StructureLocatorData.record(world, structure, origin);
+                    lastMyrmexHive = origin;
+                }
+                break;
+            case MAUSOLEUM:
+                if (isSpaced(lastMausoleum, origin)
+                        && new WorldGenMausoleum(EnumFacing.byHorizontalIndex(random.nextInt(4))).generate(world, random, origin)) {
+                    lastMausoleum = origin;
+                    StructureLocatorData.record(world, structure, origin);
+                }
+                break;
+            case HYDRA_CAVE:
+                if (isSpaced(lastHydraCave, origin)) {
+                    if (HYDRA_CAVE.generate(world, random, origin)) {
+                        StructureLocatorData.record(world, structure, origin);
+                    }
+                    lastHydraCave = origin;
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    private static void generateGraveyard(World world, Random random, BlockPos height) {
+        Rotation rotation = Rotation.values()[random.nextInt(Rotation.values().length)];
+        Mirror mirror = Mirror.values()[random.nextInt(Mirror.values().length)];
+        MinecraftServer server = world.getMinecraftServer();
+        TemplateManager templateManager = world.getSaveHandler().getStructureTemplateManager();
+        PlacementSettings settings = new PlacementSettings().setRotation(rotation).setMirror(mirror);
+        Template template = templateManager.getTemplate(server, GRAVEYARD);
+        // Centre the rotated/mirrored footprint on the chosen column instead of anchoring one corner there.
+        BlockPos extent = Template.transformedBlockPos(settings, template.getSize().add(-1, 0, -1));
+        BlockPos center = height.add(-extent.getX() / 2, -4, -extent.getZ() / 2);
+        BlockPos opposite = center.add(extent);
+        if (isGraveyardSiteFlat(world, center, opposite) && !VillageAvoidance.intersects(world, center, opposite)) {
+            template.addBlocksToWorld(world, center, new GraveyardProcessor(), settings, 2);
+            fillBelowGraveyard(world, center, opposite);
+            StructureLocatorData.record(world, LocatableStructure.GRAVEYARD, center);
         }
     }
 

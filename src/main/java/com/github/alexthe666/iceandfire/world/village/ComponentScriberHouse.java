@@ -49,7 +49,7 @@ public class ComponentScriberHouse extends StructureVillagePieces.Village {
             genPos = genPos.offset(EnumFacing.WEST, 11).offset(EnumFacing.NORTH, 2);
         }
         this.spawnVillagers(world, sbb, 7, 8, 1, 1);
-        return new WorldGenScriberHouse(this, facing.rotateY()).generate(world, random, genPos);
+        return new WorldGenScriberHouse(this, facing.rotateY()).generate(world, random, genPos, sbb);
     }
 
     @Override

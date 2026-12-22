@@ -45,19 +45,26 @@ public class MapGenSnowVillage extends WorldGenerator {
 
     @Override
     public boolean generate(World world, Random rand, BlockPos position) {
-        if (StructureSearch.getPopulationTarget(world, position) == LocatableStructure.SNOW_VILLAGE
-                || rand.nextInt(IceAndFire.CONFIG.generateSnowVillageChance) == 0) {
-            int chunkX = position.getX() >> 4;
-            int chunkZ = position.getZ() >> 4;
-            StructureStart start = getStructureStart(world, chunkX, chunkZ, rand);
-            if (!start.isSizeableStructure()) {
-                return false;
-            }
-            start.generateStructure(world, rand, getPlacementBounds(chunkX, chunkZ));
-            StructureLocatorData.record(world, LocatableStructure.SNOW_VILLAGE, position);
-            return true;
+        return shouldGenerate(world, rand, position) && build(world, rand, position);
+    }
+
+    /** The spawn roll, made while the chunk at {@code position} populates. */
+    public boolean shouldGenerate(World world, Random rand, BlockPos position) {
+        return StructureSearch.getPopulationTarget(world, position) == LocatableStructure.SNOW_VILLAGE
+                || rand.nextInt(IceAndFire.CONFIG.generateSnowVillageChance) == 0;
+    }
+
+    /** Places the village; it spans {@code VILLAGE_RADIUS} blocks around the centre of the chunk at {@code position}. */
+    public boolean build(World world, Random rand, BlockPos position) {
+        int chunkX = position.getX() >> 4;
+        int chunkZ = position.getZ() >> 4;
+        StructureStart start = getStructureStart(world, chunkX, chunkZ, rand);
+        if (!start.isSizeableStructure()) {
+            return false;
         }
-        return false;
+        start.generateStructure(world, rand, getPlacementBounds(chunkX, chunkZ));
+        StructureLocatorData.record(world, LocatableStructure.SNOW_VILLAGE, position);
+        return true;
     }
 
     public String getStructureName() {

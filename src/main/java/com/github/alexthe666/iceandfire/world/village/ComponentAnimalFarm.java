@@ -41,6 +41,6 @@ public class ComponentAnimalFarm extends StructureVillagePieces.Village {
             this.boundingBox.offset(0, this.averageGroundLvl - this.boundingBox.maxY + 4, 0);
         }
         BlockPos blockpos = new BlockPos(this.getXWithOffset(4, 4), this.getYWithOffset(0), this.getZWithOffset(4, 4));
-        return new WorldGenAnimalFarm().generate(world, random, blockpos.up());
+        return new WorldGenAnimalFarm().generate(world, random, blockpos.up(), sbb);
     }
 }
