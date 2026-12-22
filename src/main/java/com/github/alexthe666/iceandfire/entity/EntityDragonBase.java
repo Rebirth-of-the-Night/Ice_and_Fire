@@ -2201,10 +2201,12 @@ public abstract class EntityDragonBase extends EntityTameable implements ISyncMo
         if (riding != null && riding.isPassenger(this) && riding instanceof EntityPlayer) {
             int i = riding.getPassengers().indexOf(this);
             float radius = (i == 2 ? 0F : 0.5F) + (((EntityPlayer) riding).isElytraFlying() ? 2 : 0);
-            float angle = (0.01745329251F * ((EntityPlayer) riding).renderYawOffset) + (i == 1 ? 90 : i == 0 ? -90 : 0);
+            float angle = (0.01745329251F * ((EntityPlayer) riding).renderYawOffset) + (i == 1 ? (float) (Math.PI / 2) : i == 0 ? (float) (-Math.PI / 2) : 0);
             double extraX = radius * MathHelper.sin((float) (Math.PI + angle));
             double extraZ = radius * MathHelper.cos(angle);
-            double extraY = (riding.isSneaking() ? 1.2D : 1.4D) + (i == 2 ? 0.4D : 0D);
+            // the shoulder pose raises the body above the model's feet, so sink the dragon by that lift at its render scale
+            double poseLift = (getShoulderPoseLift() / 16D) * (this.getRenderSize() / 3D) * (this.ridingProgress / 20D);
+            double extraY = (riding.isSneaking() ? 1.2D : 1.4D) + (i == 2 ? 0.4D : 0D) - poseLift;
             this.rotationYaw = ((EntityPlayer) riding).rotationYawHead;
             this.rotationYawHead = ((EntityPlayer) riding).rotationYawHead;
             this.prevRotationYaw = ((EntityPlayer) riding).rotationYawHead;
@@ -2213,6 +2215,13 @@ public abstract class EntityDragonBase extends EntityTameable implements ISyncMo
                 this.dismountRidingEntity();
             }
         }
+    }
+
+    /**
+     * How many model pixels the SittingShoulder pose raises the body compared to the ground pose.
+     */
+    protected float getShoulderPoseLift() {
+        return 2.5F;
     }
 
     @Override

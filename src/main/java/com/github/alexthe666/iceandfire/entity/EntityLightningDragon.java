@@ -70,6 +70,12 @@ public class EntityLightningDragon extends EntityDragonBase {
     }
 
     @Override
+    protected float getShoulderPoseLift() {
+        // the lightning dragon's shoulder pose holds its body higher than the fire and ice poses
+        return 3.8F;
+    }
+
+    @Override
     public void onStruckByLightning(@Nonnull EntityLightningBolt lightningBolt) {
         this.heal(IceAndFire.CONFIG.lightningDragonHealAmount);
         this.addPotionEffect(new PotionEffect(MobEffects.FIRE_RESISTANCE, 20, 1));
