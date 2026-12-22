@@ -78,6 +78,8 @@ import java.util.Random;
 public abstract class EntityDragonBase extends EntityTameable implements ISyncMount, IMultipartEntity, IAnimatedEntity, IDragonFlute, IDeadMob, IVillagerFear, IAnimalFear, IDropArmor {
 
     public static final int FLIGHT_CHANCE_PER_TICK = 1500;
+    /** How close to its home a wild dragon must be to fall asleep there outside its normal sleeping hours. */
+    private static final double WILD_NEST_RADIUS = 8.0D;
     private static final DataParameter<Integer> HUNGER = EntityDataManager.createKey(EntityDragonBase.class, DataSerializers.VARINT);
     private static final DataParameter<Integer> AGE_TICKS = EntityDataManager.createKey(EntityDragonBase.class, DataSerializers.VARINT);
     private static final DataParameter<Boolean> GENDER = EntityDataManager.createKey(EntityDragonBase.class, DataSerializers.BOOLEAN);
@@ -263,6 +265,15 @@ public abstract class EntityDragonBase extends EntityTameable implements ISyncMo
         double dx = x - (homePos.getPosition().getX() + 0.5D);
         double dz = z - (homePos.getPosition().getZ() + 0.5D);
         return dx * dx + dz * dz <= radius * radius;
+    }
+
+    private boolean isAtWildNest() {
+        if (!hasWildHome()) {
+            return false;
+        }
+        double dx = posX - (homePos.getPosition().getX() + 0.5D);
+        double dz = posZ - (homePos.getPosition().getZ() + 0.5D);
+        return dx * dx + dz * dz <= WILD_NEST_RADIUS * WILD_NEST_RADIUS;
     }
 
     public Integer getHomeDimensionID() {
@@ -2072,12 +2083,14 @@ public abstract class EntityDragonBase extends EntityTameable implements ISyncMo
         if (!this.world.isRemote) {
             StoneEntityProperties capability = EntityPropertiesHandler.INSTANCE.getProperties(this, StoneEntityProperties.class);
             if (capability != null && !capability.isStone) {
+                // Wild dragons sleep on their nest (roost or den) at any hour and wake there only when disturbed; elsewhere they keep normal hours.
+                // Roosts are open to the sky, so the daylight wake-up below would otherwise wake them on their first tick.
                 if (!this.isInWater() && !this.isSleeping() && this.onGround && !this.isFlying() && !this.isHovering() && this.getAttackTarget() == null && this.getPassengers().isEmpty()
-                        && !this.isTimeToWake() && this.getRNG().nextInt(50) == 0) {
+                        && (!this.isTimeToWake() || this.isAtWildNest()) && this.getRNG().nextInt(50) == 0) {
                     this.setSleeping(true);
                 }
                 if (this.isSleeping() && (this.isFlying() || this.isHovering() || this.isInWater() || this.getAttackTarget() != null || !this.getPassengers().isEmpty()
-                        || (this.isTimeToWake() && (this.isTamed() || this.world.canBlockSeeSky(new BlockPos(this)))))) {
+                        || (this.isTimeToWake() && !this.isAtWildNest() && (this.isTamed() || this.world.canBlockSeeSky(new BlockPos(this)))))) {
                     this.setSleeping(false);
                 }
                 if (this.isSitting() && this.getControllingPassenger() != null) {
