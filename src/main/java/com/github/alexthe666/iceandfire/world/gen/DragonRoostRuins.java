@@ -60,6 +60,11 @@ final class DragonRoostRuins {
     }
 
     static void generate(World world, Random rand, DragonRoostTerrain.Site site, Palette palette, boolean male) {
+        // Most roosts are open hoard mounds; the rest are ruined halls or charred nests.
+        if (rand.nextInt(4) != 0) {
+            DragonRoostMound.generate(world, rand, site, palette, male);
+            return;
+        }
         BlockPos center = site.position;
         int roomRadius = DragonRoostTerrain.floorRadius(site.radius);
         int nestRadius = roomRadius - 2;
@@ -127,7 +132,7 @@ final class DragonRoostRuins {
         return Blocks.STONEBRICK.getDefaultState().withProperty(BlockStoneBrick.VARIANT, variant);
     }
 
-    private static void weatherGround(World world, Random rand, BlockPos column, Palette palette,
+    static void weatherGround(World world, Random rand, BlockPos column, Palette palette,
                                       double progress, double patch, boolean nest) {
         BlockPos surface = DragonRoostTerrain.surface(world, column);
         BlockPos ground = surface.down();
