@@ -22,6 +22,9 @@ public final class WorldGenCastle {
     private static final int DEPTH = 280;
     private static final int PART_SIZE = 32;
     private static final int FOUNDATION_HEIGHT = 20;
+    private static final int GATE_SLICE_Z = -136;
+    private static final int GATE_MIN_X = 2;
+    private static final int GATE_MAX_X = 25;
     private static final DreadCastleProcessor PROCESSOR = new DreadCastleProcessor();
 
     private WorldGenCastle() {
@@ -54,9 +57,6 @@ public final class WorldGenCastle {
             return;
         }
 
-        TemplateManager manager = world.getSaveHandler().getStructureTemplateManager();
-        PlacementSettings settings = new PlacementSettings().setBoundingBox(
-                new StructureBoundingBox(minX, 0, minZ, maxX, world.getHeight() - 1, maxZ));
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int blockX = minX; blockX <= maxX; blockX++) {
             for (int blockZ = minZ; blockZ <= maxZ; blockZ++) {
@@ -66,8 +66,13 @@ public final class WorldGenCastle {
             }
         }
 
+        TemplateManager manager = world.getSaveHandler().getStructureTemplateManager();
+        StructureBoundingBox bounds = new StructureBoundingBox(minX, 0, minZ, maxX, world.getHeight() - 1, maxZ);
+        PlacementSettings settings = new PlacementSettings().setBoundingBox(bounds);
         for (int partY = 0; partY * PART_SIZE < HEIGHT; partY++) {
-            for (int partX = (minX - CASTLE_X) / PART_SIZE; partX <= (maxX - CASTLE_X) / PART_SIZE; partX++) {
+            bounds.minX = sliceBoundaryX(minX, minZ, partY);
+            bounds.maxX = sliceBoundaryX(maxX + 1, minZ, partY) - 1;
+            for (int partX = (bounds.minX - CASTLE_X) / PART_SIZE; partX <= (bounds.maxX - CASTLE_X) / PART_SIZE; partX++) {
                 for (int partZ = (minZ - CASTLE_Z) / PART_SIZE; partZ <= (maxZ - CASTLE_Z) / PART_SIZE; partZ++) {
                     ResourceLocation id = new ResourceLocation(IceAndFire.MODID, "castle/castle_" + partX + "_" + partY + "_" + partZ);
                     Template template = manager.getTemplate(null, id);
@@ -79,5 +84,20 @@ public final class WorldGenCastle {
                 }
             }
         }
+    }
+
+    private static int sliceBoundaryX(int x, int minZ, int partY) {
+        // In castle_4_2_6 and castle_4_3_6 the queen's gate can retract if the pistons
+        // tick before their power supply is placed. Shift the shared boundaries
+        // to place them together within the central pass's loaded area (X=0..31).
+        if (minZ == GATE_SLICE_Z && (partY == 2 || partY == 3)) {
+            if (x == 8) {
+                return GATE_MIN_X;
+            }
+            if (x == 24) {
+                return GATE_MAX_X + 1;
+            }
+        }
+        return x;
     }
 }
